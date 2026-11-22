@@ -26,37 +26,38 @@
 'use strict';
 
 /* VERSION:BEGIN */
-const VERSION = '4.69.0';
+const VERSION = '4.70.0';
 /* VERSION:END */
 /* PRECACHE:BEGIN */
 const PRECACHE = [
-  'app.js?v=4.69.0',
+  'app.js?v=4.70.0',
   'icons/icon-192.png',
   'icons/icon-512-maskable.png',
   'icons/icon-512.png',
   'index.html',
   'manifest.json',
-  'media.js?v=4.69.0',
-  'memory-core.js?v=4.69.0',
-  'memory.js?v=4.69.0',
-  'morph.js?v=4.69.0',
-  'offline.js?v=4.69.0',
-  'readingplan-core.js?v=4.69.0',
-  'readingplan-data.js?v=4.69.0',
-  'readingplan.js?v=4.69.0',
-  'shell.js?v=4.69.0',
-  'storage.js?v=4.69.0',
-  'studyTools.js?v=4.69.0',
-  'sync.js?v=4.69.0',
-  'tts.js?v=4.69.0',
-  'ui.js?v=4.69.0',
-  'utils.js?v=4.69.0',
+  'media.js?v=4.70.0',
+  'memory-core.js?v=4.70.0',
+  'memory.js?v=4.70.0',
+  'morph.js?v=4.70.0',
+  'offline.js?v=4.70.0',
+  'readingplan-core.js?v=4.70.0',
+  'readingplan-data.js?v=4.70.0',
+  'readingplan.js?v=4.70.0',
+  'shell.js?v=4.70.0',
+  'storage.js?v=4.70.0',
+  'studyTools.js?v=4.70.0',
+  'sync.js?v=4.70.0',
+  'tts.js?v=4.70.0',
+  'ui.js?v=4.70.0',
+  'utils.js?v=4.70.0',
   'vendor/jspdf.umd.min.js',
   'vendor/mammoth.browser.min.js',
   'vendor/purify.min.js',
   'vendor/quill.min.js',
   'vendor/quill.snow.css',
-  'versemap.js?v=4.69.0'
+  'versemap.js?v=4.70.0',
+  'wordlookup-core.js?v=4.70.0'
 ];
 /* PRECACHE:END */
 

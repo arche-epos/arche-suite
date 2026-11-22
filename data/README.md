@@ -35,6 +35,17 @@ data updates). See `spec-ai-tools-grounding-v1.md` for the tools that consume th
   numbers (gzip ≈ 440 KB). Derived from `macula/` by `data/build-occurrence-index.py`; Old Testament verses are
   converted from Hebrew to English (KJV) numbering with the verse map. Look Up Word pages through the whole list
   10 verses at a time. `occurrences.json` (first 30 only) stays as the fallback if this file cannot load.
+- `strongs/form-index-greek.json`, `strongs/form-index-hebrew.json` — every word form as it appears in `macula/`
+  (v4.70.0): the form with accents (Greek) or vowel points (Hebrew) removed, lowercase, final sigma as sigma, mapped to
+  its Strong's number(s), parsing tag, how often it is used with that parsing, and its first two verses (verse numbers
+  are positions in the table inside `occurrence-index.json`). Greek entries also carry the most common accented
+  spelling. Look Up Word uses these for Greek/Hebrew words and typed transliteration (the Latin spelling of each
+  Greek form is built in the app, not stored). Built by `data/build-form-index.py`.
+- `strongs/phrase-index.json` — English glosses printed in the text (e.g. John 19:30 "It has been finished") with
+  filler words dropped and each word cut back to a stem, mapped to up to 6 Strong's numbers, most used first
+  (v4.70.0). Lets "it is finished", "finished" and "finishing" find real Strong's numbers. Built by
+  `data/build-form-index.py`; the stem rule is repeated in `pilgrim-private/wordlookup-core.js`
+  (`tests/wordlookup-core.test.js` checks the two agree).
 
 ## Verse map (not a data file here)
 

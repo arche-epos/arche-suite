@@ -584,7 +584,19 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.69.0',date:'Nov 14, 2026',label:'Latest \u2014 untested',
+    version:'4.70.0',date:'Nov 22, 2026',label:'Latest \u2014 untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: Look Up Word finds a Greek or Hebrew word the way it appears in the text. Type or paste \u03c4\u03b5\u03c4\u03ad\u03bb\u03b5\u03c3\u03c4\u03b1\u03b9 (any accent, ending or capital letter) and you get its dictionary entry plus a \"You searched\" box that says what that exact form is (for example: perfect passive indicative, 3rd person singular) and where it is used (John 19:28, 19:30). That information comes from the tagged text already in Pilgrim, not from AI.",
+      "new: you can type how a Greek word sounds, like tetelestai, agape or logos. Accents, macrons and small spelling differences (e or \u0113, o or \u014d, ch or kh, ph or f, c or k) do not matter. If more than one Greek word spells that way, you pick which one you mean. Hebrew written in Latin letters is not supported yet; type the Hebrew letters instead.",
+      "new: English phrases and word endings work. \"it is finished\", \"finished\" and \"finishing\" now also find the words that the text itself translates that way (for example G5055 for \"it is finished\"). Words that matched before still come first, in the same order.",
+      "change: a Greek or Hebrew dictionary base word you type now opens its entry too, and the Look Up Word box suggests phrases and Greek words in its hint text.",
+      "change: Settings > Offline Downloads > Word study data is larger (about 8.6 MB) because it now carries these three new files, so the new searches work offline. If you already downloaded it, an Update button appears. Until you update, the old searches keep working offline and the new ones need a connection.",
+      "note: nothing in your studies, saved words, sync or backups changes. Cache-buster bumped to 4.70.0."
+    ]
+  },
+  {
+    version:'4.69.0',date:'Nov 14, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Pilgrim now OPENS with no signal. Open it once online, wait a moment while it saves itself, and from then on it starts from the app icon even in airplane mode: Library, Read (with downloaded Bible versions), Study with the notes editor, Bible Tools with downloaded study data. Your studies, downloads, settings and backups are not touched.",

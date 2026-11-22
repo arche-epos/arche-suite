@@ -13,16 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.69.0';
+} from './utils.js?v=4.70.0';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.69.0';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.69.0';
-import { openConfirm } from './media.js?v=4.69.0';
-import { syncToGist } from './sync.js?v=4.69.0';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.69.0';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.69.0';
-import { decodeMorph } from './morph.js?v=4.69.0';
-import { hebrewVerses } from './versemap.js?v=4.69.0';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.70.0';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.70.0';
+import { openConfirm } from './media.js?v=4.70.0';
+import { syncToGist } from './sync.js?v=4.70.0';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.70.0';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.70.0';
+import { decodeMorph } from './morph.js?v=4.70.0';
+import { hebrewVerses } from './versemap.js?v=4.70.0';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems } from './wordlookup-core.js?v=4.70.0';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -516,13 +517,13 @@ async function getStrongsDict(testament){return fetchGroundData('strongs/'+testa
 async function getGlossIndex(){return fetchGroundData('strongs/gloss-index.json');}
 /** Strong's number -> up to 30 real verse references where it occurs. */
 async function getOccurrenceIndex(){return fetchGroundData('strongs/occurrences.json');}
-/**
- * v4.49.5: every verse where a Strong's number occurs, as English (KJV) references like "Genesis 43:32".
- * strongs/occurrence-index.json holds only compact verse numbers (see data/build-occurrence-index.py); this decodes
- * one word's list on demand. Throws if the file cannot be loaded, so the caller can fall back to the older 30-verse file.
- */
 var _occFlat=null;
-async function getOccurrenceRefs(sn){
+/**
+ * v4.70.0: the occurrence index plus the list of every verse in order ("Genesis 1:1" ... "Revelation 22:21"), built once.
+ * A verse number in occurrence-index.json (and in the form indexes) is a position in this list.
+ * @returns {Promise<{d:Object, flat:string[]}>} Throws when the file cannot load.
+ */
+async function getOccurrenceFlat(){
   var d=await fetchGroundData('strongs/occurrence-index.json');
   if(!_occFlat){
     _occFlat=[];
@@ -531,9 +532,30 @@ async function getOccurrenceRefs(sn){
       chs.forEach(function(n,ci){for(var v=1;v<=n;v++)_occFlat.push(bn+' '+(ci+1)+':'+v);});
     });
   }
-  var enc=d.o[sn];if(!enc)return [];
+  return {d:d,flat:_occFlat};
+}
+/**
+ * v4.49.5: every verse where a Strong's number occurs, as English (KJV) references like "Genesis 43:32".
+ * strongs/occurrence-index.json holds only compact verse numbers (see data/build-occurrence-index.py); this decodes
+ * one word's list on demand. Throws if the file cannot be loaded, so the caller can fall back to the older 30-verse file.
+ */
+async function getOccurrenceRefs(sn){
+  var o=await getOccurrenceFlat();
+  var enc=o.d.o[sn];if(!enc)return [];
   var a=0;
-  return enc.split(',').map(function(x){a+=+x;return _occFlat[a];});
+  return enc.split(',').map(function(x){a+=+x;return o.flat[a];});
+}
+/** v4.70.0: Greek or Hebrew word forms -> Strong's numbers, parsing and first verses (data/build-form-index.py). lang = 'greek'|'hebrew'. */
+async function getFormIndex(lang){return fetchGroundData('strongs/form-index-'+lang+'.json');}
+/** v4.70.0: English glosses printed in the text (stemmed, filler words dropped) -> Strong's numbers. */
+async function getPhraseIndex(){return fetchGroundData('strongs/phrase-index.json');}
+var _translitMap=null;
+/** v4.70.0: Latin spelling -> Greek forms, built once from the Greek form index (no second data file). */
+async function getTranslitMap(){
+  if(_translitMap)return _translitMap;
+  var g=await getFormIndex('greek');
+  _translitMap=buildTranslitMap(Object.keys(g.f));
+  return _translitMap;
 }
 var _BT_BOOK_NAMES_OCC=['Genesis','Exodus','Leviticus','Numbers','Deuteronomy','Joshua','Judges','Ruth','1 Samuel','2 Samuel','1 Kings','2 Kings','1 Chronicles','2 Chronicles','Ezra','Nehemiah','Esther','Job','Psalms','Proverbs','Ecclesiastes','Song of Solomon','Isaiah','Jeremiah','Lamentations','Ezekiel','Daniel','Hosea','Joel','Amos','Obadiah','Jonah','Micah','Nahum','Habakkuk','Zephaniah','Haggai','Zechariah','Malachi','Matthew','Mark','Luke','John','Acts','Romans','1 Corinthians','2 Corinthians','Galatians','Ephesians','Philippians','Colossians','1 Thessalonians','2 Thessalonians','1 Timothy','2 Timothy','Titus','Philemon','Hebrews','James','1 Peter','2 Peter','1 John','2 John','3 John','Jude','Revelation'];
 /** Resolves the correct dictionary ('greek'|'hebrew') for a Strong's number string like "G26"/"H430". */
@@ -2415,31 +2437,41 @@ function closeLexiconModal(){document.getElementById('lexicon-overlay').classLis
 /**
  * Word Study — entry point wired to the Lexicon button (spec-ai-tools-grounding-v1.md
  * Plan A). A Strong's-number input (G#### / H####) is already unambiguous, so it skips
- * straight to _lexFullLookup. Anything else is looked up against the real gloss-index
- * (English word -> real candidate Strong's numbers, built from the dictionaries' own
- * KJV renderings) — no AI call, no invented candidates. Zero matches means an honest
- * "not found" rather than a model guess; one match proceeds straight to full lookup;
- * multiple matches render a real-data sense picker.
+ * straight to _lexFullLookup. Anything else is looked up in real data only (no AI call, no
+ * invented candidates), by what was typed (v4.70.0):
+ *   Greek or Hebrew letters      -> the word as it appears in the text (any accent or ending), else a dictionary base word
+ *   Latin letters                -> English word, ending or phrase first; if nothing matches, how a Greek word sounds
+ *                                   ("tetelestai") through the Greek form index
+ * Zero matches means an honest "not found" rather than a model guess; one match proceeds straight to full lookup;
+ * several matches render a real-data sense picker. A match found through a word form carries `found` (its parsing and
+ * first verses) so the result can say what was searched.
  */
 async function runLexiconLookup(){
   var inp=document.getElementById('lexicon-input');
   var res=document.getElementById('lexicon-result');
   var btn=document.getElementById('lexicon-btn');
   var bar=document.getElementById('lex-save-bar');
-  var query=(inp?inp.value:'').replace(/^[\s"'\u201c\u201d\u2018\u2019]+|[\s"'\u201c\u201d\u2018\u2019]+$/g,'').replace(/\s+/g,' ');if(!query)return;
+  var query=(inp?inp.value:'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'').replace(/\s+/g,' ');if(!query)return;
   if(inp)inp.value=query;
   bar.style.display='none';
   if(/^[GH]\d+$/i.test(query)){await _lexFullLookup(query,btn,res,bar);return;}
-  btn.disabled=true;btn.textContent='Checking\u2026';
-  res.innerHTML='<div style="display:flex;align-items:center;gap:10px;color:var(--txt3);padding:8px 0;"><div class="spin"></div>Checking word\u2026</div>';
+  btn.disabled=true;btn.textContent='Checking…';
+  res.innerHTML='<div style="display:flex;align-items:center;gap:10px;color:var(--txt3);padding:8px 0;"><div class="spin"></div>Checking word…</div>';
   try{
-    var cls=await _lexClassify(query);
+    var kind=scriptOf(query);
+    var cls;
+    if(kind==='latin'){
+      cls=await _lexClassify(query);
+      if(!cls.length)cls=await _lexTranslitSenses(query);
+    }else{
+      cls=await _lexFormSenses(query,kind);
+    }
     if(!cls||!cls.length){
-      res.innerHTML='<p style="color:var(--txt3);font-size:13px;">No direct match found for \u201c'+escHtml(query)+'\u201d in the Strong\'s dictionaries. Try a different spelling, or search a Strong\'s number directly (e.g. G26 or H430).</p>';
+      res.innerHTML='<p style="color:var(--txt3);font-size:13px;">No direct match found for “'+escHtml(query)+'” in the Strong\'s dictionaries. Try an English word or short phrase, a Greek or Hebrew word, how a Greek word sounds (like <i>tetelestai</i>), or a Strong\'s number (e.g. G26 or H430).</p>';
       btn.disabled=false;btn.textContent='Look up';
       return;
     }
-    if(cls.length===1){await _lexFullLookup(cls[0].strongsNumber,btn,res,bar);return;}
+    if(cls.length===1){await _lexFullLookup(cls[0].strongsNumber,btn,res,bar,cls[0].found,query);return;}
     _lexRenderSensePicker(query,cls,res);
     btn.disabled=false;btn.textContent='Look up';
   }catch(e){
@@ -2451,30 +2483,42 @@ async function runLexiconLookup(){
 
 /**
  * Word Study — real candidate lookup (replaces the old AI-guessed classify call).
- * Looks the searched English word up in the real gloss-index (built solely from each
- * Strong's entry's own KJV-rendering list — never model-invented), and returns each
- * candidate's real lemma/transliteration/short definition from the dictionaries, so
- * even the sense-picker card text is 100% sourced data, not AI prose.
- * @param {string} query - The raw text from the lexicon input (an English word).
+ * Looks an English word, an ending ("finished", "loving") or a short phrase ("it is finished") up in real data only:
+ * the gloss-index (each Strong's entry's own KJV renderings), words that share its stem there, and the phrase index
+ * (the English glosses printed in the text itself). Returns each candidate's real lemma/transliteration/short
+ * definition from the dictionaries, so even the sense-picker card text is 100% sourced data, not AI prose.
+ * Order: numbers the old exact-word lookup found come first, exactly as before (v4.55.0 ranking: tier, then verse count);
+ * numbers found only through an ending or phrase follow (same tiers, using word stems; text-phrase matches ahead of the rest).
+ * If the phrase file cannot load, endings still work and phrases fall back to the stem match.
+ * @param {string} query - The raw text from the lexicon input (an English word or phrase).
  * @returns {Promise<Array<Object>>} Candidate senses (possibly empty — no AI fallback).
  */
 async function _lexClassify(query){
   var gi=await getGlossIndex();
-  var nums=gi[query.toLowerCase().trim()];
-  if(!nums||!nums.length)return [];
-  var greek=null,hebrew=null;
-  var out=[];
+  var pi=null;
+  try{pi=await getPhraseIndex();}catch(e){}
+  var m=engLookup(query,gi,pi);
+  if(!m.nums.length)return [];
   var q=query.toLowerCase().trim();
-  for(var i=0;i<nums.length;i++){
-    var sn=nums[i];
-    var dictName=_dictForStrongs(sn);
-    if(dictName==='greek'){if(!greek)greek=await getStrongsDict('greek');}else{if(!hebrew)hebrew=await getStrongsDict('hebrew');}
-    var entry=(dictName==='greek'?greek:hebrew)[sn];
+  var out=[];
+  for(var i=0;i<m.nums.length;i++){
+    var sn=m.nums[i];
+    var entry=(await getStrongsDict(_dictForStrongs(sn)))[sn];
     if(!entry)continue;
-    // v4.55.0 ranking tier: 0 = Strong's own definition uses the searched word ("to love ..."), 1 = only a KJV rendering does ("(be-)love(-ed)"), 2 = neither
-    var inDef=(entry.strongs_def||'').toLowerCase().split(/[^a-z]+/).indexOf(q)>=0;
-    var inKjv=(entry.kjv_def||'').toLowerCase().split(/[^a-z]+/).indexOf(q)>=0;
-    out.push({strongsNumber:sn,originalWord:entry.lemma||'',transliteration:entry.translit||'',differentiator:_lexTrimWords((entry.strongs_def||'').trim(),90),_tier:inDef?0:inKjv?1:2,_idx:i,_verses:0});
+    var extra=m.exact[sn]?0:1,tier; // 0 = the old exact-word lookup found it, 1 = found only through an ending, stem or phrase
+    if(!extra){
+      // v4.55.0 ranking tier: 0 = Strong's own definition uses the searched word ("to love ..."), 1 = only a KJV rendering does ("(be-)love(-ed)"), 2 = neither
+      var inDef=(entry.strongs_def||'').toLowerCase().split(/[^a-z]+/).indexOf(q)>=0;
+      var inKjv=(entry.kjv_def||'').toLowerCase().split(/[^a-z]+/).indexOf(q)>=0;
+      tier=inDef?0:inKjv?1:2;
+    }else{
+      // v4.70.0: an ending or phrase match compares word stems instead ("finished" matches "finish")
+      var ds=defStems(entry.strongs_def),ks=defStems(entry.kjv_def);
+      tier=m.stems.every(function(s){return ds[s];})?0:m.stems.every(function(s){return ks[s];})?1:2;
+    }
+    var o=_lexSenseFrom(sn,entry);
+    o._ex=extra;o._tier=tier;o._hit=extra?(m.hits[sn]?0:1):0;o._idx=i;o._verses=0;
+    out.push(o);
   }
   // v4.55.0 ranking: tier first, then the word used in the most verses (counted from the occurrence index), then the
   // original order. If the index cannot load, only the tier rule applies. (Tested on love, faith, peace, word, spirit, sin.)
@@ -2482,8 +2526,100 @@ async function _lexClassify(query){
     var oi=await fetchGroundData('strongs/occurrence-index.json');
     out.forEach(function(s){var enc=oi&&oi.o&&oi.o[s.strongsNumber];s._verses=enc?enc.split(',').length:0;});
   }catch(e){}
-  out.sort(function(a,b){return (a._tier-b._tier)||(b._verses-a._verses)||(a._idx-b._idx);});
+  out.sort(function(a,b){return (a._ex-b._ex)||(a._tier-b._tier)||(a._hit-b._hit)||(b._verses-a._verses)||(a._idx-b._idx);});
   return out;
+}
+
+/**
+ * v4.70.0: one candidate sense (the fields the picker cards show) from a Strong's entry.
+ * @param {string} sn - Strong's number.
+ * @param {Object} entry - The dictionary entry.
+ * @returns {Object}
+ */
+function _lexSenseFrom(sn,entry){
+  return {strongsNumber:sn,originalWord:entry.lemma||'',transliteration:entry.translit||'',differentiator:_lexTrimWords((entry.strongs_def||'').trim(),90)};
+}
+
+/**
+ * v4.70.0: candidates for a Greek or Hebrew word the reader typed: the word as it appears in the text (any accent, vowel
+ * points, ending or prefix), else a dictionary base word. Each candidate from the text carries `found`: its parsing, how
+ * often it is used and its first verses. If the form file cannot load, the dictionary base-word match still works.
+ * @param {string} query - Greek or Hebrew letters.
+ * @param {'greek'|'hebrew'} kind
+ * @returns {Promise<Array<Object>>}
+ */
+async function _lexFormSenses(query,kind){
+  var cands=[];
+  try{cands=formCandidates(findForms(await getFormIndex(kind),query));}
+  catch(e){logError('Lexicon Forms',e);}
+  var senses=[];
+  if(cands.length){
+    var dict=await getStrongsDict(kind);
+    cands.forEach(function(c){var entry=dict[c.sn];if(entry){var o=_lexSenseFrom(c.sn,entry);o.found=c.found;senses.push(o);}});
+    if(senses.length)return senses;
+  }
+  // not a word form in the text: try the dictionary's own base word (lemma)
+  var q=normOriginal(query);
+  if(!q)return [];
+  var d2=await getStrongsDict(kind);
+  Object.keys(d2).forEach(function(sn){if(d2[sn].lemma&&normOriginal(d2[sn].lemma)===q)senses.push(_lexSenseFrom(sn,d2[sn]));});
+  return senses;
+}
+
+/**
+ * v4.70.0: candidates for Latin letters that spell a Greek word the way it sounds ("tetelestai", "agape", "hagapē").
+ * Every Greek form that spells that way is a match, so more than one number can come back (the sense picker then shows each).
+ * Hebrew spelling in Latin letters is not supported. If the Greek form file cannot load this quietly finds nothing.
+ * @param {string} query - Latin letters.
+ * @returns {Promise<Array<Object>>}
+ */
+async function _lexTranslitSenses(query){
+  var cands=[];
+  try{cands=formCandidates(findFormsByTranslit(await getFormIndex('greek'),await getTranslitMap(),query));}
+  catch(e){logError('Lexicon Translit',e);return [];}
+  if(!cands.length)return [];
+  var dict=await getStrongsDict('greek'),senses=[];
+  cands.forEach(function(c){var entry=dict[c.sn];if(entry){var o=_lexSenseFrom(c.sn,entry);o.found=c.found;senses.push(o);}});
+  return senses;
+}
+
+/**
+ * v4.70.0: the "You searched ..." box shown above a result reached through a Greek or Hebrew word form: says which form
+ * was searched, what it is (parsing) and where it is used, from the real tagged text. Empty when nothing was found
+ * through a form (English, Strong's number, base-word matches). Verse names are left out if the verse table cannot load.
+ * @param {Array<Object>|undefined} found - [{form, surface, morph, n, refs}] for the chosen Strong's number.
+ * @param {string} query - What the reader typed.
+ * @param {boolean} isOT - True for a Hebrew number (changes how the parsing tag is read).
+ * @returns {Promise<string>} HTML, or '' for none.
+ */
+async function _lexFormNote(found,query,isOT){
+  if(!found||!found.length)return '';
+  var flat=null;
+  try{flat=(await getOccurrenceFlat()).flat;}catch(e){}
+  var shown=found.slice(0,4);
+  var forms=[];shown.forEach(function(f){if(forms.indexOf(f.form)<0)forms.push(f.form);});
+  function disp(f){return f.surface||f.form;}
+  function usage(f){
+    var refs=flat?f.refs.map(function(i){return flat[i];}).filter(Boolean):[];
+    var t=f.n===1?'Used once':'Used '+f.n+' times';
+    if(refs.length)t+=(f.n<=refs.length?': ':', for example in ')+joinRefs(refs);
+    return t+'.';
+  }
+  function parse(f){
+    var c=decodeMorph(f.morph,isOT);
+    return c&&c.chip&&c.chip.charAt(0)!=='['?escHtml(c.chip)+'. ':'';
+  }
+  var q=escHtml(query);
+  var h='<div class="lex-found" style="margin-bottom:10px;padding:10px 12px;border-left:3px solid var(--golddim);background:var(--bg2);border-radius:var(--r);color:var(--txt2);font-size:calc(13px * var(--content-scale));line-height:1.5;">';
+  if(forms.length===1){
+    var d=disp(shown[0]);
+    h+='<div style="color:var(--txt1);">You searched '+(d.toLowerCase()===query.toLowerCase()?'<b>'+escHtml(d)+'</b>':'“'+q+'” — the form <b>'+escHtml(d)+'</b>')+'</div>';
+    shown.forEach(function(f){h+='<div>'+parse(f)+usage(f)+'</div>';});
+  }else{
+    h+='<div style="color:var(--txt1);">You searched “'+q+'” — it matches these forms:</div>';
+    shown.forEach(function(f){h+='<div><b>'+escHtml(disp(f))+'</b>: '+parse(f)+usage(f)+'</div>';});
+  }
+  return h+'</div>';
 }
 /**
  * v4.55.0: shortens text to at most `max` characters WITHOUT cutting a word in half; adds an ellipsis when shortened.
@@ -2538,7 +2674,7 @@ async function pickWordSense(btn){
   var lexBtn=document.getElementById('lexicon-btn');
   var res=document.getElementById('lexicon-result');
   var bar=document.getElementById('lex-save-bar');
-  await _lexFullLookup(lookupQuery,lexBtn,res,bar);
+  await _lexFullLookup(lookupQuery,lexBtn,res,bar,s.found,query);
 }
 
 /**
@@ -2568,8 +2704,11 @@ function _trackWordSense(query,strongsNumber){
  * @param {HTMLElement} btn - The lookup button (for disabled/label state).
  * @param {HTMLElement} res - The #lexicon-result element to render into.
  * @param {HTMLElement} bar - The #lex-save-bar element to show/hide.
+ * @param {Array<Object>} [found] - v4.70.0: when the number was reached through a Greek/Hebrew word form, that form's
+ *   parsing and verses (shown in a "You searched" box above the entry; not saved with the word).
+ * @param {string} [typed] - v4.70.0: what the reader typed, for the "You searched" box.
  */
-async function _lexFullLookup(query,btn,res,bar){
+async function _lexFullLookup(query,btn,res,bar,found,typed){
   btn.disabled=true;btn.textContent='Looking up\u2026';
   res.innerHTML='<div style="display:flex;align-items:center;gap:10px;color:var(--txt3);padding:8px 0;"><div class="spin"></div>Searching lexicon\u2026</div>';
   bar.style.display='none';
@@ -2612,7 +2751,8 @@ async function _lexFullLookup(query,btn,res,bar){
       occurrenceTotal:occTotal
     };
     _lexLive={lex:lex,query:query,page:0,seq:0};
-    res.innerHTML=renderLexiconEntry(lex,query,true);
+    var note=await _lexFormNote(found,typed||query,dictName==='hebrew');
+    res.innerHTML=note+renderLexiconEntry(lex,query,true);
     // The saved copy of a word is a plain static list (no page buttons); it is rebuilt as pages load (_lexOccSyncSaved).
     _lexLastResult={query:lex.originalWord||lex.transliteration||query,englishGloss:lex.primaryDefinition||'',strongsNumber:lex.strongsNumber||'',html:renderLexiconEntry(lex,query,false),reference:(activeRef()&&activeRef().reference)||''};
     bar.style.display='';

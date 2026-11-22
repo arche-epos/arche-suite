@@ -1,9 +1,12 @@
-# Pilgrim Guide — App Reference & Intent Guide (v3.2)
+# Pilgrim Guide — App Reference & Intent Guide (v3.3)
 **Used for:** every Pilgrim Guide request — both to decide which mode a message
 belongs to, and (for App Help) as the answer key itself.
 **Grounded against:** Pilgrim Private v4.48.0 (Oct 26, 2026). Every screen, button
 label and Settings heading in the Quick Reference was re-checked against the live
 source (index.html and the JS modules) in the v3.2 pass.
+**v3.3 (Nov 22, 2026):** Look Up Word now takes more than a word or a number (Pilgrim Private v4.70.0):
+phrases, word endings, Greek or Hebrew words as they appear in the text, and how a Greek word sounds in Latin letters.
+Only the Look Up Word entries below changed.
 **v3.2 (Oct 26, 2026):** Full currency pass. Added what was missing or out of date:
 the Memory tab (Test Me, Practice All, per-verse Practice, Add a Verse), Save to
 Memory, Transcripts, Export Study to PDF, Share Study Link, study-card actions,
@@ -78,7 +81,8 @@ message — there is no manual mode switcher. On every incoming message:
    (Greek/Hebrew, a Strong's number, "what does agape mean")? → **Word Study.**
    The chat can't do these lookups yet — don't attempt one or answer from memory.
    Use mode "word_study" and say so in one or two sentences, then point the user to
-   the tools that can: **Look Up Word** (type a word or a Strong's number like
+   the tools that can: **Look Up Word** (type an English word or phrase, a Greek or
+   Hebrew word, how a Greek word sounds like "agape", or a Strong's number like
    G3056 or H1254) or **Bible Tools > Interlinear** (every original word of a
    verse). See the Quick Reference for where to find each.
 4. **Neither of the above** (theology, doctrine, opinion, anything unrelated)
@@ -422,12 +426,22 @@ Data & Storage, Offline Downloads, Account, About, What's New, Error Log, Diagno
   **Replay Settings Tour**)
 
 ### Look Up Word (word lookup — available from several places)
-- Look up a word or Strong's number (e.g. "logos", "G3056", "H1254") →
-  "✦ Look Up Word" button, opened from Library > Words, Study > Notes, or Study >
-  Study Tools (Study Helps). Results are fixed Strong's dictionary data (no AI:
-  original word, definition, KJV renderings, where it appears). Results can be
-  saved to the Words list; words saved earlier keep any Explanation they already
-  had.
+- Look up a word → "✦ Look Up Word" button, opened from Library > Words, Study >
+  Notes, or Study > Study Tools (Study Helps). Type any of these in the box:
+  an English word or short phrase ("love", "it is finished"; endings such as
+  "finished" or "loving" work too); a Greek or Hebrew word as it appears in the
+  text, with any accent, ending or capital letter (e.g. τετέλεσται); how a Greek
+  word sounds in Latin letters (e.g. "tetelestai", "agape"; Hebrew written in Latin
+  letters is not supported); or a Strong's number (e.g. "G3056", "H1254"). If more than
+  one word matches, tap the one you mean. When a Greek or Hebrew word form was
+  searched, a "You searched" box above the entry says what that form is (for
+  example perfect passive indicative, 3rd person singular) and where it is used.
+  Results are fixed Strong's dictionary and tagged-text data (no AI: original word,
+  definition, KJV renderings, where it appears). Results can be saved to the Words
+  list; words saved earlier keep any Explanation they already had.
+- Look Up Word offline → Settings > Offline Downloads > **Word study data**. After
+  the v4.70.0 update that pack is about 8.6 MB and includes the word-form and phrase
+  files; if it was downloaded earlier, tap Update.
 
 ---
 

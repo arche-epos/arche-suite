@@ -191,7 +191,7 @@ test.describe('Pilgrim Private: offline downloads (qa-local, localhost only)', (
     await btn.click();
     await expect(page.locator('#offline-list [data-pack="words-core"]')).toContainText('Delete');
     const packs = await page.evaluate(() => window.offlineListPacks().then(p => p.map(x => x.id + ':' + x.count)));
-    expect(packs).toEqual(['words-core:4']);
+    expect(packs).toEqual(['words-core:7']);
 
     await page.unroute(CDN);                 // the CDN is blocked again (all non-local network is aborted)
     await page.reload();                     // fresh page: the in-memory cache is empty, so only the pack can answer

@@ -1950,7 +1950,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
   </button>
 </div>
 
-<script type="module" src="app.js?v=4.69.0"></script>
+<script type="module" src="app.js?v=4.70.0"></script>
 <!-- RESOURCES MODAL -->
 <div class="overlay" id="resources-overlay" onclick="if(event.target===this)closeOverlay('resources-overlay')">
   <div class="modal" style="max-width:600px;max-height:82vh;overflow-y:auto;position:relative;" onclick="event.stopPropagation()">
@@ -2074,7 +2074,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
       <button onclick="closeLexiconModal()" style="background:none;border:none;color:var(--txt3);font-size:20px;cursor:pointer;padding:4px 8px;min-height:36px;">&#10005;</button>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-shrink:0;">
-      <input id="lexicon-input" type="text" placeholder="Word or Strong&#39;s number (e.g. logos, G3056, H1254)" style="flex:1;background:var(--bg1);border:1px solid var(--borderlit);border-radius:var(--r);color:var(--txt1);font-family:'Crimson Pro',serif;font-size:15px;padding:10px 14px;outline:none;" onkeydown="if(event.key==='Enter')runLexiconLookup()">
+      <input id="lexicon-input" type="text" placeholder="Word, phrase or Strong&#39;s number (e.g. tetelestai, it is finished, G3056)" style="flex:1;background:var(--bg1);border:1px solid var(--borderlit);border-radius:var(--r);color:var(--txt1);font-family:'Crimson Pro',serif;font-size:15px;padding:10px 14px;outline:none;" onkeydown="if(event.key==='Enter')runLexiconLookup()">
       <button class="btn btn-primary" onclick="runLexiconLookup()" id="lexicon-btn" style="min-width:72px;">Look up</button>
     </div>
     <div id="lexicon-result" style="flex:1;overflow-y:auto;font-family:var(--font-body);font-size:calc(14px * var(--content-scale));line-height:1.7;color:var(--txt2);"></div>
