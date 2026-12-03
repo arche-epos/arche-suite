@@ -207,4 +207,32 @@ test.describe('Pilgrim Private: Look Up Word (v4.70.0, qa-local, localhost only)
     expect(cards.some(t => t.includes('G5055'))).toBe(true);
     expect(app.errors).toEqual([]);
   });
+
+  test('Times Used counts every use, by book, and a book button lists only its verses (v4.71.0)', async ({ browser, baseURL }) => {
+    app = await openApp(browser, baseURL);
+    const { page } = app;
+    await lookup(page, 'G2117');
+    const mac = (n) => Object.values(JSON.parse(fs.readFileSync(path.join(DATA, '..', 'macula', n + '.json'), 'utf8')));
+    const uses = (words) => words.filter(w => w.strongs === 'G2117').length;
+    const inMark = mac('41').reduce((a, v) => a + uses(v), 0);
+    const markVerses = mac('41').filter(v => uses(v)).length;
+    const box = result(page).locator('#lex-count');
+    const mark = box.locator('button', { hasText: 'Mark' });
+    await expect(mark).toHaveText('Mark ' + inMark);
+    await mark.click();
+    await expect(result(page).locator('#lex-conc-title')).toContainText('Mark: ' + markVerses + ' Verses');
+    for (const ref of await result(page).locator('.lex-occur-ref').allTextContents()) expect(ref).toMatch(/^Mark /);
+    await box.locator('button', { hasText: 'All books' }).click();
+    await expect(result(page).locator('.lex-occur-ref').first()).not.toContainText('Mark');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('without the count file the entry and verses still show, with no counts', async ({ browser, baseURL }) => {
+    app = await openApp(browser, baseURL, ['occurrence-counts.json']);
+    const { page } = app;
+    await lookup(page, 'G2117');
+    await expect(result(page).locator('.lex-occur').first()).toBeVisible();
+    await expect(result(page).locator('#lex-count')).toBeEmpty();
+    expect(app.errors).toEqual([]);
+  });
 });

@@ -13,7 +13,7 @@
 //
 // `format` is 'json' today. It exists so compressed storage can be added later without a rewrite.
 
-import { parseRef, escHtml, toast, logError } from './utils.js?v=4.70.0';
+import { parseRef, escHtml, toast, logError } from './utils.js?v=4.71.0';
 
 /** Where the static study data lives: the same site Pilgrim is served from (archestudytools.com/data/), reached by a relative
  *  path so it is same-origin. v4.68.1: was a jsDelivr mirror, which answered 403 to some phones. studyTools.js reuses this as GROUND_CDN. */
@@ -32,8 +32,8 @@ function bookFiles(prefix, from, to) {
 
 var OFFLINE_CATALOG = [
   { id: 'words-core', name: 'Word study data', about: 'Hebrew and Greek dictionaries, the word index and the word-form index, for Look Up Word and word lists',
-    version: '2', approxMB: 8.6, license: 'Open Scriptures (CC BY-SA / public domain); word forms and phrases from MACULA Greek (CC BY 4.0) and the Open Scriptures Hebrew Bible',
-    files: ['strongs/hebrew.json', 'strongs/greek.json', 'strongs/gloss-index.json', 'strongs/occurrence-index.json',
+    version: '3', approxMB: 8.7, license: 'Open Scriptures (CC BY-SA / public domain); word forms and phrases from MACULA Greek (CC BY 4.0) and the Open Scriptures Hebrew Bible',
+    files: ['strongs/hebrew.json', 'strongs/greek.json', 'strongs/gloss-index.json', 'strongs/occurrence-index.json', 'strongs/occurrence-counts.json',
       'strongs/form-index-greek.json', 'strongs/form-index-hebrew.json', 'strongs/phrase-index.json'] },
   // v4.67.0 study-data packs: one file per Bible book, stored under its own path (like words-core), so the existing
   // fetchGroundData(path) lookup answers from the phone. Installed file by file (see offlineInstallStreamed).

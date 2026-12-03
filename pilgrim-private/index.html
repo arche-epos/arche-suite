@@ -702,6 +702,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
 .lex-kjv-pill b{color:var(--txt1);}
 .lex-def-text{font-family:var(--font-body);font-size:calc(13px * var(--content-scale));color:var(--txt2);line-height:1.75;font-style:italic;}
 .lex-scholarly-text{font-family:var(--font-body);font-size:calc(13px * var(--content-scale));color:var(--txt2);line-height:1.8;}
+.lex-books{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#lex-count:empty{display:none}
 .lex-occur{border-bottom:1px solid var(--border);padding:9px 0;}
 .lex-occur:last-child{border-bottom:none;padding-bottom:0;}
 .lex-occur-ref{font-family:var(--font-body);font-size:calc(12px * var(--content-scale));font-weight:700;color:var(--gold);margin-bottom:3px;}
@@ -1950,7 +1951,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
   </button>
 </div>
 
-<script type="module" src="app.js?v=4.70.0"></script>
+<script type="module" src="app.js?v=4.71.0"></script>
 <!-- RESOURCES MODAL -->
 <div class="overlay" id="resources-overlay" onclick="if(event.target===this)closeOverlay('resources-overlay')">
   <div class="modal" style="max-width:600px;max-height:82vh;overflow-y:auto;position:relative;" onclick="event.stopPropagation()">

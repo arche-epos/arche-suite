@@ -1,9 +1,11 @@
-# Pilgrim Guide — App Reference & Intent Guide (v3.3)
+# Pilgrim Guide — App Reference & Intent Guide (v3.4)
 **Used for:** every Pilgrim Guide request — both to decide which mode a message
 belongs to, and (for App Help) as the answer key itself.
 **Grounded against:** Pilgrim Private v4.48.0 (Oct 26, 2026). Every screen, button
 label and Settings heading in the Quick Reference was re-checked against the live
 source (index.html and the JS modules) in the v3.2 pass.
+**v3.4 (Dec 2, 2026):** Look Up Word now counts how often a word is used (Pilgrim Private v4.71.0).
+
 **v3.3 (Nov 22, 2026):** Look Up Word now takes more than a word or a number (Pilgrim Private v4.70.0):
 phrases, word endings, Greek or Hebrew words as they appear in the text, and how a Greek word sounds in Latin letters.
 Only the Look Up Word entries below changed.
@@ -426,6 +428,9 @@ Data & Storage, Offline Downloads, Account, About, What's New, Error Log, Diagno
   **Replay Settings Tour**)
 
 ### Look Up Word (word lookup — available from several places)
+- Count how many times a Greek or Hebrew word is used (whole Bible or one book, e.g. in Mark) → look the word up in
+  **Look Up Word**; the **Times Used** box shows the total and a button per book. Tap a book to see its verses.
+  It counts the original-language word, not an English word, and not a chapter or passage range.
 - Look up a word → "✦ Look Up Word" button, opened from Library > Words, Study >
   Notes, or Study > Study Tools (Study Helps). Type any of these in the box:
   an English word or short phrase ("love", "it is finished"; endings such as

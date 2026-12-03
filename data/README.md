@@ -31,6 +31,8 @@ data updates). See `spec-ai-tools-grounding-v1.md` for the tools that consume th
   (derived from `macula/`, one entry per verse, canonical book order). Used to ground the Word
   Study lexicon lookup's "occurrences" list — the app fetches the actual verse text for these refs
   via its existing translation API rather than having the model generate it.
+- `strongs/occurrence-counts.json` — v4.71.0: how many times a word is used in verses that use it more than once
+  (positions follow `occurrence-index.json`; both written by `data/build-occurrence-index.py`)
 - `strongs/occurrence-index.json` — EVERY verse where each Strong's number occurs (v4.49.5), as compact verse
   numbers (gzip ≈ 440 KB). Derived from `macula/` by `data/build-occurrence-index.py`; Old Testament verses are
   converted from Hebrew to English (KJV) numbering with the verse map. Look Up Word pages through the whole list

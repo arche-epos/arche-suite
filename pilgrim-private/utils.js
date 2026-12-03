@@ -584,7 +584,16 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.70.0',date:'Nov 22, 2026',label:'Latest \u2014 untested',
+    version:'4.71.0',date:'Dec 2, 2026',label:'Latest \u2014 untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: Look Up Word counts the word for you. A \"Times Used\" box shows how many times the Greek or Hebrew word is used in the whole Bible and in each book. Tap a book to list only its verses; a verse that uses the word more than once is marked (for example 2\u00d7). The count is of the original-language word, so it is the same whichever English translation you read. No AI is involved.",
+      "change: Settings > Offline Downloads > Word study data has an update (about 8.7 MB) so the counts work offline. Until you update, offline lookups show the verses without counts.",
+      "note: nothing in your studies, saved words, sync or backups changes. Cache-buster bumped to 4.71.0."
+    ]
+  },
+  {
+    version:'4.70.0',date:'Nov 22, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Look Up Word finds a Greek or Hebrew word the way it appears in the text. Type or paste \u03c4\u03b5\u03c4\u03ad\u03bb\u03b5\u03c3\u03c4\u03b1\u03b9 (any accent, ending or capital letter) and you get its dictionary entry plus a \"You searched\" box that says what that exact form is (for example: perfect passive indicative, 3rd person singular) and where it is used (John 19:28, 19:30). That information comes from the tagged text already in Pilgrim, not from AI.",

@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.70.0';
+} from './utils.js?v=4.71.0';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.70.0';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.70.0';
-import { openConfirm } from './media.js?v=4.70.0';
-import { syncToGist } from './sync.js?v=4.70.0';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.70.0';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.70.0';
-import { decodeMorph } from './morph.js?v=4.70.0';
-import { hebrewVerses } from './versemap.js?v=4.70.0';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems } from './wordlookup-core.js?v=4.70.0';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.71.0';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.71.0';
+import { openConfirm } from './media.js?v=4.71.0';
+import { syncToGist } from './sync.js?v=4.71.0';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.71.0';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.71.0';
+import { decodeMorph } from './morph.js?v=4.71.0';
+import { hebrewVerses } from './versemap.js?v=4.71.0';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems } from './wordlookup-core.js?v=4.71.0';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -544,6 +544,18 @@ async function getOccurrenceRefs(sn){
   var enc=o.d.o[sn];if(!enc)return [];
   var a=0;
   return enc.split(',').map(function(x){a+=+x;return o.flat[a];});
+}
+/**
+ * v4.71.0: how many times a word is used in each verse of its list (same order as getOccurrenceRefs).
+ * strongs/occurrence-counts.json stores only the verses with more than one use. Throws if the file cannot load.
+ * @param {string} sn - Strong's number. @param {number} verses - Length of that word's verse list.
+ * @returns {Promise<number[]>}
+ */
+async function getOccurrenceCounts(sn,verses){
+  var d=await fetchGroundData('strongs/occurrence-counts.json');
+  var n=[];for(var i=0;i<verses;i++)n.push(1);
+  if(d.x[sn])d.x[sn].split(',').forEach(function(p){var a=p.split(':');n[+a[0]]+=+a[1];});
+  return n;
 }
 /** v4.70.0: Greek or Hebrew word forms -> Strong's numbers, parsing and first verses (data/build-form-index.py). lang = 'greek'|'hebrew'. */
 async function getFormIndex(lang){return fetchGroundData('strongs/form-index-'+lang+'.json');}
@@ -2750,9 +2762,16 @@ async function _lexFullLookup(query,btn,res,bar,found,typed){
       occurrences:occurrences,
       occurrenceTotal:occTotal
     };
-    _lexLive={lex:lex,query:query,page:0,seq:0};
+    // v4.71.0: uses per verse. Needs the full verse list; without the count file only verse numbers are shown.
+    var counted=false;
+    if(occTotal&&occurrences.length){
+      try{(await getOccurrenceCounts(sn,occurrences.length)).forEach(function(n,i){occurrences[i].n=n;});counted=true;}
+      catch(e){/* count file unavailable: the entry still shows */}
+    }
+    _lexLive={lex:lex,query:query,page:0,seq:0,counted:counted,book:'',view:occurrences};
     var note=await _lexFormNote(found,typed||query,dictName==='hebrew');
     res.innerHTML=note+renderLexiconEntry(lex,query,true);
+    _lexCountDraw(_lexLive);
     // The saved copy of a word is a plain static list (no page buttons); it is rebuilt as pages load (_lexOccSyncSaved).
     _lexLastResult={query:lex.originalWord||lex.transliteration||query,englishGloss:lex.primaryDefinition||'',strongsNumber:lex.strongsNumber||'',html:renderLexiconEntry(lex,query,false),reference:(activeRef()&&activeRef().reference)||''};
     bar.style.display='';
@@ -2766,7 +2785,34 @@ async function _lexFullLookup(query,btn,res,bar,found,typed){
 
 
 // ── Concordance paging (v4.49.4) ──────────────────────────────────────────
-var _lexLive=null; // live Look Up Word result: {lex, query, page, seq}
+var _lexLive=null; // live Look Up Word result: {lex, query, page, seq, counted, book, view}
+function _lexBookOf(ref){return ref.replace(/ \d+:\d+$/,'');}
+function _lexTimes(n){return n+' time'+(n===1?'':'s');}
+/** v4.71.0: the "Times Used" box: whole-Bible total and one button per book. Live view only; never saved with the word. */
+function _lexCountDraw(live){
+  var box=document.getElementById('lex-count');
+  if(!box||_lexLive!==live||!live.counted)return;
+  var books=[],by={},total=0,occ=live.lex.occurrences;
+  occ.forEach(function(o){var b=_lexBookOf(o.ref);if(!by[b]){by[b]=0;books.push(b);}by[b]+=o.n;total+=o.n;});
+  var btn=function(label,i,on){return '<button class="btn btn-sm '+(on?'btn-primary':'btn-ghost')+'" aria-pressed="'+on+'" onclick="lexOccBook('+i+')">'+label+'</button>';};
+  live.books=books;
+  box.innerHTML='<div class="lex-sec-title">Times Used</div>'
+    +'<div class="lex-primary-def">'+_lexTimes(total)+' in the Bible, in '+occ.length+' verse'+(occ.length===1?'':'s')+'</div>'
+    +'<div class="lex-books">'+btn('All books',-1,!live.book)
+    +books.map(function(b,i){return btn(escHtml(b)+' <b>'+by[b]+'</b>',i,live.book===b);}).join('')+'</div>';
+}
+/** v4.71.0: tap a book to list only its verses; -1 lists them all again. */
+function lexOccBook(i){
+  var live=_lexLive;if(!live||!live.counted)return;
+  live.book=i<0?'':live.books[i];
+  live.view=live.book?live.lex.occurrences.filter(function(o){return _lexBookOf(o.ref)===live.book;}):live.lex.occurrences;
+  var t=document.getElementById('lex-conc-title');
+  if(t)t.innerHTML=live.book?'Concordance &mdash; '+escHtml(live.book)+': '+live.view.length+' Verse'+(live.view.length===1?'':'s')+' (KJV)':_lexOccTitle(live.lex,false);
+  _lexCountDraw(live);
+  lexOccShow(0);
+  var el=document.getElementById('lex-conc');
+  if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'});
+}
 /** Concordance heading: says plainly how many verses exist and how many are listed. */
 function _lexOccTitle(lex,asSaved){
   var n=lex.occurrences.length,t=lex.occurrenceTotal;
@@ -2779,8 +2825,8 @@ function _lexOccTitle(lex,asSaved){
   if(!t&&n>=LEX_OCC_STORED_CAP)return 'Concordance &mdash; first '+n+' Verses (KJV)';
   return 'Concordance &mdash; '+n+' Verse'+(n!==1?'s':'')+' (KJV)';
 }
-function _lexOccRowHTML(occ){
-  var h='<div class="lex-occur"><div class="lex-occur-ref">'+escHtml(occ.ref)+'</div>';
+function _lexOccRowHTML(occ,showTimes){
+  var h='<div class="lex-occur"><div class="lex-occur-ref">'+escHtml(occ.ref)+(showTimes&&occ.n>1?' &middot; '+occ.n+'\u00d7':'')+'</div>';
   if(occ.text)h+='<div class="lex-occur-text">'+escHtml(occ.text)+'</div>';
   else if(occ.tried)h+='<div class="lex-occur-text" style="font-style:italic;color:var(--txt4)">Verse text could not be loaded.</div>';
   else h+='<div class="lex-occur-text" style="font-style:italic;color:var(--txt4)">Loading verse\u2026</div>';
@@ -2790,8 +2836,8 @@ function _lexOccRowHTML(occ){
 function _lexOccDraw(live){
   var body=document.getElementById('lex-conc-body'),nav=document.getElementById('lex-conc-nav');
   if(!body||_lexLive!==live)return;
-  var occ=live.lex.occurrences,pages=Math.max(1,Math.ceil(occ.length/LEX_OCCURRENCE_PAGE));
-  body.innerHTML=occ.slice(live.page*LEX_OCCURRENCE_PAGE,(live.page+1)*LEX_OCCURRENCE_PAGE).map(_lexOccRowHTML).join('');
+  var occ=live.view,pages=Math.max(1,Math.ceil(occ.length/LEX_OCCURRENCE_PAGE));
+  body.innerHTML=occ.slice(live.page*LEX_OCCURRENCE_PAGE,(live.page+1)*LEX_OCCURRENCE_PAGE).map(function(o){return _lexOccRowHTML(o,true);}).join('');
   var missing=occ.slice(live.page*LEX_OCCURRENCE_PAGE,(live.page+1)*LEX_OCCURRENCE_PAGE).filter(function(o){return o.tried&&!o.text;}).length;
   if(nav){
     if(pages<2){nav.innerHTML=missing?'<div class="lex-occ-row lex-occ-jump"><button class="btn btn-sm btn-ghost" onclick="lexOccRetry()">Retry '+missing+' missing verse'+(missing===1?'':'s')+'</button></div>':'';}
@@ -2833,7 +2879,7 @@ async function _lexKjvText(ref){
 /** Shows concordance page p (0-based) and fetches KJV text only for that page's verses. */
 function lexOccShow(p){
   var live=_lexLive;if(!live)return;
-  var occ=live.lex.occurrences,pages=Math.max(1,Math.ceil(occ.length/LEX_OCCURRENCE_PAGE));
+  var occ=live.view,pages=Math.max(1,Math.ceil(occ.length/LEX_OCCURRENCE_PAGE));
   live.page=Math.max(0,Math.min(pages-1,p));
   _lexOccDraw(live);
   // Verses with no text yet, including ones that failed on an earlier visit, are (re)fetched.
@@ -2925,11 +2971,13 @@ function renderLexiconEntry(lex,query,paged){
     h+='<div class="lex-scholarly-text">'+lex.scholarlyEntry+'</div>';
     h+='</div>';
   }
+  // v4.71.0: filled by _lexCountDraw on the live view
+  if(paged)h+='<div class="lex-section" id="lex-count"></div>';
   // ── Concordance (real refs from occurrences.json; verse text fetched via the app's
   //    existing translation API, one page of LEX_OCCURRENCE_PAGE verses at a time) ──
   if(lex.occurrences&&lex.occurrences.length){
     h+='<div class="lex-section"'+(paged?' id="lex-conc"':'')+'>';
-    h+='<div class="lex-sec-title">'+_lexOccTitle(lex,!paged)+'</div>';
+    h+='<div class="lex-sec-title"'+(paged?' id="lex-conc-title"':'')+'>'+_lexOccTitle(lex,!paged)+'</div>';
     if(paged){
       h+='<div id="lex-conc-body"></div><div class="lex-occ-nav" id="lex-conc-nav"></div>';
     }else{
@@ -3660,7 +3708,7 @@ export {
   openLexSaveSheet, toggleLexCb, saveLexWord,
   removeWordGlobal, removeWordStudy,
   openLexiconModal, openLexiconModalFor, closeLexiconModal,
-  runLexiconLookup, renderLexiconEntry, pickWordSense, lexOccPage, lexOccGo, lexOccRetry,
+  runLexiconLookup, renderLexiconEntry, pickWordSense, lexOccPage, lexOccGo, lexOccRetry, lexOccBook,
   // S16 — Resources & OCR
   resCapture, resAddDocPrompt, openAddResModal, resHandleDoc, resAddDocResource,
   resHandleFile, resCompressImage, resAddResource, resRunOCR,
