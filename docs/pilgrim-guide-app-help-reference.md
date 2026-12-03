@@ -1,9 +1,11 @@
-# Pilgrim Guide — App Reference & Intent Guide (v3.4)
+# Pilgrim Guide — App Reference & Intent Guide (v3.5)
 **Used for:** every Pilgrim Guide request — both to decide which mode a message
 belongs to, and (for App Help) as the answer key itself.
 **Grounded against:** Pilgrim Private v4.48.0 (Oct 26, 2026). Every screen, button
 label and Settings heading in the Quick Reference was re-checked against the live
 source (index.html and the JS modules) in the v3.2 pass.
+**v3.5 (Dec 2, 2026):** Pilgrim Guide counts words (Pilgrim Private v4.72.0). Interlinear is stated to show one
+verse only.
 **v3.4 (Dec 2, 2026):** Look Up Word now counts how often a word is used (Pilgrim Private v4.71.0).
 
 **v3.3 (Nov 22, 2026):** Look Up Word now takes more than a word or a number (Pilgrim Private v4.70.0):
@@ -81,7 +83,8 @@ message — there is no manual mode switcher. On every incoming message:
    against real fetched text before showing it.
 3. **Is it asking what a specific word means in the original language**
    (Greek/Hebrew, a Strong's number, "what does agape mean")? → **Word Study.**
-   The chat can't do these lookups yet — don't attempt one or answer from memory.
+   Exception: "how many times / how often is a word used" is a count the app does itself (see Word counts).
+   For meanings, the chat can't do these lookups yet — don't attempt one or answer from memory.
    Use mode "word_study" and say so in one or two sentences, then point the user to
    the tools that can: **Look Up Word** (type an English word or phrase, a Greek or
    Hebrew word, how a Greek word sounds like "agape", or a Strong's number like
@@ -430,7 +433,12 @@ Data & Storage, Offline Downloads, Account, About, What's New, Error Log, Diagno
 ### Look Up Word (word lookup — available from several places)
 - Count how many times a Greek or Hebrew word is used (whole Bible or one book, e.g. in Mark) → look the word up in
   **Look Up Word**; the **Times Used** box shows the total and a button per book. Tap a book to see its verses.
-  It counts the original-language word, not an English word, and not a chapter or passage range.
+  It counts the original-language word, not an English word. The box counts by book, not by chapter.
+- Word counts in Pilgrim Guide → ask, for example, "How many times does euthys show up in Mark?" The app counts the
+  whole Bible, one book, or chapters within one book (not verse ranges). An English word brings up the Greek or Hebrew
+  words to pick from.
+- Find every verse where a word is used → **Look Up Word** (the Concordance list). **Interlinear does not do this:** it
+  shows the words of ONE verse at a time.
 - Look up a word → "✦ Look Up Word" button, opened from Library > Words, Study >
   Notes, or Study > Study Tools (Study Helps). Type any of these in the box:
   an English word or short phrase ("love", "it is finished"; endings such as
@@ -453,7 +461,8 @@ Data & Storage, Offline Downloads, Account, About, What's New, Error Log, Diagno
 ## Out of scope for App Help (decline, don't guess)
 - What a passage means, theological questions, doctrine
 - Word meanings / original-language content — the chat can't look these up;
-  point to **Look Up Word** or **Bible Tools > Interlinear** instead
+  point to **Look Up Word** (a word, and every verse that uses it) or **Bible Tools > Interlinear** (the words of one
+  verse only) instead
 - Finding a verse from a description (Scripture Finder's job, not App Help's)
 - Anything not listed above — if it's not in this doc, say you're not sure
   rather than inventing an answer

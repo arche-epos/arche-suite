@@ -584,7 +584,17 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.71.0',date:'Dec 2, 2026',label:'Latest \u2014 untested',
+    version:'4.72.0',date:'Dec 2, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: Pilgrim Guide can count words. Ask \"How many times does euthys show up in Mark?\" for the whole Bible, one book, or chapters in a book. The number comes from the same data as Look Up Word, never from the AI.",
+      "change: the per-book buttons in Look Up Word now read like \"Acts (4)\", so the count is not mistaken for a chapter.",
+      "fix: Pilgrim Guide now knows that Interlinear shows one verse at a time.",
+      "note: your studies, saved words, sync and backups do not change. The saved Guide chat on this device now keeps the word-choice buttons. Cache-buster bumped to 4.72.0."
+    ]
+  },
+  {
+    version:'4.71.0',date:'Dec 2, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Look Up Word counts the word for you. A \"Times Used\" box shows how many times the Greek or Hebrew word is used in the whole Bible and in each book. Tap a book to list only its verses; a verse that uses the word more than once is marked (for example 2\u00d7). The count is of the original-language word, so it is the same whichever English translation you read. No AI is involved.",

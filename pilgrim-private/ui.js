@@ -30,29 +30,29 @@ import {
   parseVerseChunks,
   // Section 29 — changelog
   CHANGELOG
-} from './utils.js?v=4.71.0';
-import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.71.0';
+} from './utils.js?v=4.72.0';
+import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.72.0';
 
 import {
   wireCallbacks, loadStudies, persist, openStudy, saveStudy, autoSave,
   deleteStudy, showDeleteModal, showDeleteById, duplicateStudy, syncFromInputs, computeStorageUsage, notifyStorageFull
-} from './storage.js?v=4.71.0';
+} from './storage.js?v=4.72.0';
 
 import {
   mediaExportTranscripts, mediaImportTranscripts, mediaClearAll, trRefresh, openConfirm, mediaHasTranscript, mediaHasRecording
-} from './media.js?v=4.71.0';
+} from './media.js?v=4.72.0';
 
 import {
   ttsToggleAI, ttsToggleField, ttsToggleScr, ttsToggleRead, ttsPlayReadFrom,
   loadTTSSett, initTTSVoices, ttsRestart, setTTSVoice,
   setTTSRate, adjustTTSRate, updateTTSRateUI, ttsTestVoice, saveTTSSett, ttsPause,
   _ttsSource, _ttsIdx, _ttsActive
-} from './tts.js?v=4.71.0';
+} from './tts.js?v=4.72.0';
 
 import {
   syncToGist, syncFromGist, syncFromGistForce, confirmForcePull,
   gistSetStatus, markDeleted, gistFilename, updateGistStatusDot
-} from './sync.js?v=4.71.0';
+} from './sync.js?v=4.72.0';
 
 import {
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText,
@@ -72,14 +72,15 @@ import {
   resHandleFile, resCompressImage, resAddResource, resRunOCR,
   resDeleteResource, resRetryOCR, resToggleText, resViewFull,
   resEditTitle, confirmRenameRes, renderResources, renderFieldTiles, resInsertText,
-  aiActiveTab, aiPanelResults, buildWordStudyExportRows
-} from './studyTools.js?v=4.71.0';
+  aiActiveTab, aiPanelResults, buildWordStudyExportRows,
+  wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount
+} from './studyTools.js?v=4.72.0';
 
 import {
   memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList, memExportStore, memHasData, memMergeRemote
-} from './memory.js?v=4.71.0';
-import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.71.0';
-import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.71.0';
+} from './memory.js?v=4.72.0';
+import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.72.0';
+import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.72.0';
 
 // ── Module-local state (only used within ui.js) ─────────────────────────────
 // These were global vars in the monolith; narrowed to module scope here since
@@ -259,7 +260,7 @@ function fabMenuPilgrimGuide(){
 // _pgLoadChat). It is never sent anywhere new, is not in backups or the safety copy,
 // and Clear All Data removes it. Server-side usage tracking already covers the AI call
 // generically via X-Tool-Name, same as every other AI Study Tool.
-var _pgMessages=[]; // {role, content, display?, type?, results?, sourceQuery?, altLoading?, altLoaded?}
+var _pgMessages=[]; // {role, content, display?, type?, results?, sourceQuery?, altLoading?, altLoaded?, picks?, word?, scope?, sn?, book?}
 var _pgReferenceDoc=null;
 var _pgLoading=false;
 var PG_REFERENCE_URL='https://raw.githubusercontent.com/arche-epos/arche-suite/main/docs/pilgrim-guide-app-help-reference.md';
@@ -347,6 +348,8 @@ function _pgLoadChat(){
         m.results.forEach(function(r){if(!Array.isArray(r.alt))r.alt=[];});
         m.altLoading=false;
       }
+      // v4.72.0: a damaged word-count message keeps its text and only loses its buttons
+      if((m.type==='word-pick'&&!_pgValidPick(m))||(m.type==='word-count'&&!(_pgValidSn(m.sn)&&typeof m.book==='string')))delete m.type;
       ok.push(m);
     });
     _pgMessages=ok;
@@ -389,9 +392,134 @@ function _pgRenderMessages(){
   el.innerHTML=_pgMessages.map(function(m,i){
     if(m.role==='user')return '<div class="pg-msg user">'+escHtml(m.display||m.content)+'</div>';
     if(m.type==='scripture-results')return _pgRenderResultsMsg(m,i);
+    if(m.type==='word-pick'||m.type==='word-count')return _pgRenderCountMsg(m,i);
     return '<div class="pg-msg assistant">'+mdToHtml(m.content)+'</div>';
   }).join('');
   el.scrollTop=el.scrollHeight;
+}
+
+// ── Word counts (v4.72.0) ───────────────────────────────────────────────────
+// "How many times does euthys show up in Mark?" is answered from the same data as Look Up Word's Times Used box.
+// The app writes the whole answer. The AI is only asked to pull the word and place out of unusual phrasings.
+var PG_MAX_PICKS=8;
+function _pgValidSn(sn){return typeof sn==='string'&&/^[GH]\d+$/.test(sn);}
+function _pgValidPick(m){
+  var s=m.scope;
+  return !!s&&typeof s.book==='string'&&typeof s.c1==='number'&&typeof s.c2==='number'&&Array.isArray(m.picks)
+    &&m.picks.every(function(p){return p&&_pgValidSn(p.sn)&&typeof p.w==='string';});
+}
+function _pgRenderCountMsg(m,i){
+  var h='<div class="pg-msg assistant">'+mdToHtml(m.content);
+  if(m.type==='word-pick'){
+    h+=m.picks.map(function(p,pi){
+      return '<button class="btn btn-sec btn-sm pg-wc-pick" style="display:block;width:100%;text-align:left;margin-top:6px;min-height:44px" onclick="_pgPickWord('+i+','+pi+')">'
+        +escHtml(p.w)+' <span style="color:var(--txt4);font-weight:400">'+escHtml(p.t||'')+' · '+escHtml(p.sn)+'</span>'
+        +(p.d?'<span style="display:block;color:var(--txt3);font-weight:400">'+escHtml(p.d)+'</span>':'')+'</button>';
+    }).join('');
+  }else{
+    h+='<button class="btn btn-sec btn-sm pg-wc-open" style="margin-top:8px" onclick="_pgOpenWordCount('+i+')">Open in Look Up Word</button>';
+  }
+  return h+'</div>';
+}
+function _pgScopeLabel(s){
+  if(!s.book)return 'the whole Bible';
+  if(!s.c1)return s.book;
+  return s.book+(s.c1===s.c2?' '+s.c1:' '+s.c1+'–'+s.c2);
+}
+function _pgTimes(n,verses){return n+' time'+(n===1?'':'s')+(n?', in '+verses+' verse'+(verses===1?'':'s'):'');}
+/** Builds the answer for one Strong's number. Never throws: a data failure gives an honest message and no number. */
+async function _pgCountMessage(sn,scope){
+  try{
+    var r=await wordCountFor(sn,scope);
+    var name='**'+r.word+'** ('+(r.translit?r.translit+', ':'')+sn+')';
+    var whole='In the whole Bible: '+_pgTimes(r.total,r.totalVerses)+'.';
+    var lines=[];
+    if(!scope.book){
+      lines.push(name+' is used '+_pgTimes(r.total,r.totalVerses)+' in the whole Bible.');
+      if(r.top.length>1)lines.push('Most in: '+r.top.slice(0,5).map(function(t){return t[0]+' ('+t[1]+')';}).join(', ')+'.');
+    }else if(scope.c1&&(scope.c1>scope.c2||scope.c1<1||scope.c2>r.chapters)){
+      lines.push(scope.book+' has '+r.chapters+' chapter'+(r.chapters===1?'':'s')+', so I can’t count '+_pgScopeLabel(scope)+'. '+name+':');
+      lines.push(whole);
+    }else{
+      if(scope.verses)lines.push('I can’t count verse ranges, so this is for the full chapter'+(scope.c1===scope.c2?'':'s')+'.');
+      lines.push(name+' is used '+_pgTimes(r.n,r.verses)+' in '+_pgScopeLabel(scope)+'.');
+      lines.push(whole);
+    }
+    lines.push('This counts the original-language word, not an English word.');
+    return {role:'assistant',type:'word-count',content:lines.join('\n\n'),sn:sn,book:scope.book};
+  }catch(e){
+    logError('Pilgrim Guide: word count',e);
+    return {role:'assistant',content:'I couldn’t load the word data, so I can’t give a count. Check your connection, or download **Word study data** in Settings > Offline Downloads, then ask again.'};
+  }
+}
+/** The answer, or a pick list, for a typed word. null when the word matches nothing. */
+async function _pgWordReply(word,scope){
+  var found=await wordCountSenses(word);
+  var senses=found.senses;
+  if(!senses.length)return null;
+  if(!found.english&&senses.length===1)return _pgCountMessage(senses[0].strongsNumber,scope);
+  var picks=senses.slice(0,PG_MAX_PICKS).map(function(s){
+    return {sn:s.strongsNumber,w:s.originalWord,t:s.transliteration,d:s.differentiator};
+  });
+  var intro=found.english
+    ?'I count Greek and Hebrew words, not English words. Which word behind “'+word+'” do you mean?'
+    :'“'+word+'” matches more than one word. Which one do you mean?';
+  if(senses.length>picks.length)intro+=' (Showing the first '+picks.length+'. Look Up Word lists all '+senses.length+'.)';
+  return {role:'assistant',type:'word-pick',content:intro,word:word,scope:scope,picks:picks};
+}
+function _pgAddTurn(text,reply){
+  _pgMessages.push({role:'user',content:text,display:text});
+  _pgMessages.push(reply);
+  _pgSaveChat();
+  _pgRenderMessages();
+}
+/** Answers a commonly phrased count question without the AI. False = not one; send it to the AI as usual. */
+async function _pgTryWordCount(text){
+  var q=wordCountParse(text);
+  if(!q||_pgLoading)return false;
+  _pgLoading=true;
+  var reply=null;
+  try{reply=await _pgWordReply(q.word,q.scope);}
+  catch(e){logError('Pilgrim Guide: word match',e);}
+  finally{_pgLoading=false;}
+  if(!reply)return false;
+  _pgAddTurn(text,reply);
+  return true;
+}
+/**
+ * The AI's word_count envelope: only its word and scope are read. The word must be one the reader actually typed, so the
+ * AI cannot swap in its own Greek or Hebrew word.
+ */
+async function _pgReplyFromEnvelope(env){
+  var norm=function(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim();};
+  var word=String(env.word||'').trim();
+  var typed=_pgMessages.some(function(m){return m.role==='user'&&norm(m.display||m.content).indexOf(norm(word))>=0;});
+  var ask={role:'assistant',content:'Tell me the word and where to count, for example: “How many times does agape show up in John?”'};
+  if(!word||!typed)return ask;
+  var scope=wordCountScope(env.scope||'');
+  if(!scope)return {role:'assistant',content:'I can count a word in the whole Bible, one book, or chapters within one book. Try one of those.'};
+  try{
+    return (await _pgWordReply(word,scope))||{role:'assistant',content:'I couldn’t match “'+word+'” to a Greek or Hebrew word. Try another spelling or a Strong’s number in **Look Up Word**.'};
+  }catch(e){
+    logError('Pilgrim Guide: word match',e);
+    return {role:'assistant',content:'I couldn’t load the word data, so I can’t give a count. Try again in a moment.'};
+  }
+}
+async function _pgPickWord(i,pi){
+  var m=_pgMessages[i];
+  if(_pgLoading||!m||m.type!=='word-pick'||!m.picks[pi])return;
+  _pgLoading=true;
+  var p=m.picks[pi];
+  try{
+    var reply=await _pgCountMessage(p.sn,m.scope);
+    _pgAddTurn('Count '+p.w+' ('+p.sn+') in '+_pgScopeLabel(m.scope),reply);
+  }finally{_pgLoading=false;}
+}
+function _pgOpenWordCount(i){
+  var m=_pgMessages[i];
+  if(!m||m.type!=='word-count')return;
+  closePilgrimGuide();
+  openLexiconForCount(m.sn,m.book);
 }
 
 /**
@@ -656,7 +784,11 @@ async function _pgRunTurn(apiContent,display,sourceQuery,excludeShown){
   el.scrollTop=el.scrollHeight;
   try{
     var refDoc=await _pgFetchReference();
-    var sysContent=refDoc+'\n\n---\n**Build status note:** Word Study is not connected to '+
+    var sysContent=refDoc+'\n\n---\n**Word counts:** if the message asks how many times or how often a word '+
+      'is used, reply with {"mode":"word_count","word":"<the word exactly as the user typed it, never translated>",'+
+      '"scope":"<book, or book and chapters such as Mark 1-3, or empty for the whole Bible>"}. For a follow-up such '+
+      'as "and in Luke?", reuse the word the user typed earlier. The app does the counting: never state a count yourself.'+
+      '\n\n**Build status note:** Apart from counting, Word Study (what a word means) is not connected to '+
       'this chat yet. If this message\'s intent is Word Study per the triage rules above, '+
       'reply with mode "word_study" and a one-sentence reply saying lookups like this '+
       'aren\'t available yet \u2014 never attempt one or answer from memory.';
@@ -677,7 +809,9 @@ async function _pgRunTurn(apiContent,display,sourceQuery,excludeShown){
     var data=await res.json();
     var raw=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'';
     var env=_pgParseEnvelope(raw);
-    if(env.mode==='scripture_finder'&&env.candidates&&env.candidates.length){
+    if(env.mode==='word_count'){
+      _pgMessages.push(await _pgReplyFromEnvelope(env));
+    }else if(env.mode==='scripture_finder'&&env.candidates&&env.candidates.length){
       var v=await _pgVerifyCandidates(env.candidates,excludeShown);
       if(v.results.length){
         _pgMessages.push({role:'assistant',type:'scripture-results',
@@ -742,6 +876,10 @@ function pilgrimGuideSend(){
     _pgMessages.push({role:'assistant',content:canned});
     _pgSaveChat();
     _pgRenderMessages();
+    return;
+  }
+  if(wordCountParse(text)){
+    _pgTryWordCount(text).then(function(done){if(!done)_pgRunTurn(text,text,text);});
     return;
   }
   _pgRunTurn(text,text,text);
@@ -4556,7 +4694,7 @@ export {
   refreshForUpdate, dismissUpdateBanner,
   checkAboutUpdate, forceRefreshApp, aboutReload,
   // Pilgrim Guide — App Help mode (added Sep 7 2026)
-  closePilgrimGuide, pilgrimGuideSend,
+  closePilgrimGuide, pilgrimGuideSend, _pgPickWord, _pgOpenWordCount,
   // Pilgrim Guide — Scripture Finder result actions (added Sep 8 2026, export
   // gap fixed Sep 10 2026 — these were unreachable from onclick= until now)
   _pgOpenInRead, _pgDeeperDive, _pgSearchAllTranslations,

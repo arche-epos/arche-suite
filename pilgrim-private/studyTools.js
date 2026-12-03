@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.71.0';
+} from './utils.js?v=4.72.0';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.71.0';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.71.0';
-import { openConfirm } from './media.js?v=4.71.0';
-import { syncToGist } from './sync.js?v=4.71.0';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.71.0';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.71.0';
-import { decodeMorph } from './morph.js?v=4.71.0';
-import { hebrewVerses } from './versemap.js?v=4.71.0';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems } from './wordlookup-core.js?v=4.71.0';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.72.0';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.72.0';
+import { openConfirm } from './media.js?v=4.72.0';
+import { syncToGist } from './sync.js?v=4.72.0';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.72.0';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.72.0';
+import { decodeMorph } from './morph.js?v=4.72.0';
+import { hebrewVerses } from './versemap.js?v=4.72.0';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion } from './wordlookup-core.js?v=4.72.0';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -2799,7 +2799,7 @@ function _lexCountDraw(live){
   box.innerHTML='<div class="lex-sec-title">Times Used</div>'
     +'<div class="lex-primary-def">'+_lexTimes(total)+' in the Bible, in '+occ.length+' verse'+(occ.length===1?'':'s')+'</div>'
     +'<div class="lex-books">'+btn('All books',-1,!live.book)
-    +books.map(function(b,i){return btn(escHtml(b)+' <b>'+by[b]+'</b>',i,live.book===b);}).join('')+'</div>';
+    +books.map(function(b,i){return btn(escHtml(b)+' <b>('+by[b]+')</b>',i,live.book===b);}).join('')+'</div>';
 }
 /** v4.71.0: tap a book to list only its verses; -1 lists them all again. */
 function lexOccBook(i){
@@ -2813,6 +2813,59 @@ function lexOccBook(i){
   var el=document.getElementById('lex-conc');
   if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'});
 }
+
+// ── Word counts for Pilgrim Guide (v4.72.0) ──────────────────────────────
+// Same data as the Times Used box. The number always comes from here, never from the AI.
+/** The count question in a typed message, or null. */
+function wordCountParse(text){return parseCountQuestion(text,_BT_BOOK_NAMES_OCC);}
+/** A scope phrase ("Mark 1-3"), or null when it cannot be counted. */
+function wordCountScope(text){return parseCountScope(text,_BT_BOOK_NAMES_OCC);}
+/**
+ * The original-language words a typed word can mean, found the same way Look Up Word finds them.
+ * @param {string} word
+ * @returns {Promise<{english:boolean, senses:Array<Object>}>} english = matched by English meaning, so the reader must pick.
+ */
+async function wordCountSenses(word){
+  if(/^[GH]\d+$/i.test(word)){
+    var sn=word.toUpperCase(),e=(await getStrongsDict(_dictForStrongs(sn)))[sn];
+    return {english:false,senses:e?[_lexSenseFrom(sn,e)]:[]};
+  }
+  var kind=scriptOf(word);
+  if(kind!=='latin')return {english:false,senses:await _lexFormSenses(word,kind)};
+  var en=await _lexClassify(word);
+  if(en.length)return {english:true,senses:en};
+  return {english:false,senses:await _lexTranslitSenses(word)};
+}
+/**
+ * Counts one Strong's number in the whole Bible, a book, or a run of chapters. Throws if a data file cannot load.
+ * @param {string} sn
+ * @param {{book:string,c1:number,c2:number}} scope
+ * @returns {Promise<Object>} {word, translit, total, totalVerses, n, verses, top:[[book,n]], chapters (in that book)}
+ */
+async function wordCountFor(sn,scope){
+  var entry=(await getStrongsDict(_dictForStrongs(sn)))[sn]||{};
+  var refs=await getOccurrenceRefs(sn),counts=await getOccurrenceCounts(sn,refs.length);
+  var r={word:entry.lemma||sn,translit:entry.translit||'',total:0,totalVerses:refs.length,n:0,verses:0,top:[],chapters:0};
+  var by={};
+  refs.forEach(function(ref,i){
+    var book=_lexBookOf(ref),ch=parseInt(ref.slice(book.length+1),10),n=counts[i];
+    r.total+=n;by[book]=(by[book]||0)+n;
+    if(book===scope.book&&(!scope.c1||(ch>=scope.c1&&ch<=scope.c2))){r.n+=n;r.verses++;}
+  });
+  r.top=Object.keys(by).map(function(b){return [b,by[b]];}).sort(function(a,b){return b[1]-a[1];});
+  if(scope.book){var o=await getOccurrenceFlat();r.chapters=o.d.t[_BT_BOOK_NAMES_OCC.indexOf(scope.book)].length;}
+  return r;
+}
+/** Opens Look Up Word on a Strong's number, filtered to a book when one is given. */
+async function openLexiconForCount(sn,book){
+  openLexiconModalFor(null);
+  var inp=document.getElementById('lexicon-input');
+  if(inp)inp.value=sn;
+  await runLexiconLookup();
+  var live=_lexLive;
+  if(book&&live&&live.counted&&live.lex.strongsNumber===sn&&live.books.indexOf(book)>=0)lexOccBook(live.books.indexOf(book));
+}
+
 /** Concordance heading: says plainly how many verses exist and how many are listed. */
 function _lexOccTitle(lex,asSaved){
   var n=lex.occurrences.length,t=lex.occurrenceTotal;
@@ -3684,6 +3737,7 @@ function openBibleToolsFromStudy(){
 // ── Named exports ─────────────────────────────────────────────────────────
 // State setters and all public functions
 export {
+  wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount,
   // S11 — Bible API
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText, fetchGroundData,
   getScrVerseChunks, getScrStartIdx, scrSelectVerse, scrVerseTap, scrDeselectVerse, highlightScrVerse, clearScrFocus, scrSkipVerse,

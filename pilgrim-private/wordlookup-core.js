@@ -250,3 +250,52 @@ export function defStems(text) {
   (String(text == null ? '' : text).toLowerCase().match(/[a-z]+/g) || []).forEach(function (t) { out[engStem(t)] = 1; });
   return out;
 }
+
+// ── Word-count questions for Pilgrim Guide (v4.72.0) ─────────────────────
+var COUNT_ALIASES = { 'psalm': 'Psalms', 'song of songs': 'Song of Solomon', 'revelations': 'Revelation' };
+
+/**
+ * Where to count: "Mark", "the book of Mark", "Mark 4", "Mark chapters 1-3", "chapter 4 of Mark", "the whole Bible".
+ * @param {string} text - '' means the whole Bible.
+ * @param {string[]} books - The 66 book names.
+ * @returns {?{book:string, c1:number, c2:number, verses:boolean}} book '' = whole Bible; c1 0 = whole book;
+ *   verses true = a verse range was asked for (only its chapters are counted). null = not a scope that can be counted.
+ */
+export function parseCountScope(text, books) {
+  var s = String(text == null ? '' : text).toLowerCase().replace(/[–—]/g, '-').replace(/[?!.,]+$/, '').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^(in|within|throughout) /, '');
+  if (/^((the )?(whole |entire )?(bible|scriptures?))?$/.test(s)) return { book: '', c1: 0, c2: 0, verses: false };
+  var c1 = 0, c2 = 0, verses = false, m;
+  m = s.match(/^(?:chapters?|ch\.?) (\d+)(?: ?(?:-|to|through|and) ?(\d+))? (?:of|in) (.+)$/);
+  if (m) { c1 = +m[1]; c2 = +(m[2] || m[1]); s = m[3]; }
+  else {
+    m = s.match(/^(.+?),? (?:(?:chapters?|ch\.?) )?(\d+)(:\d+)?(?: ?(?:-|to|through|and) ?(\d+)(:\d+)?)?$/);
+    if (m && !/^\d+$/.test(m[1])) {
+      s = m[1]; c1 = +m[2]; verses = !!(m[3] || m[5]);
+      c2 = m[4] && !(m[3] && !m[5]) ? +m[4] : c1; // "4:1-9" ends at a verse, not a chapter
+    }
+  }
+  s = s.replace(/^(the )?(book|gospel|letter|epistle) (of |to the |according to )?/, '').replace(/^the /, '')
+    .replace(/^(1st|first) /, '1 ').replace(/^(2nd|second) /, '2 ').replace(/^(3rd|third) /, '3 ');
+  var name = COUNT_ALIASES[s] || books.filter(function (b) { return b.toLowerCase() === s; })[0];
+  return name ? { book: name, c1: c1, c2: c2, verses: verses } : null;
+}
+
+/**
+ * The common ways of asking how often a word is used. Anything else returns null and goes to the Guide's AI, which may
+ * only pull out the word and the place: the number always comes from the occurrence data.
+ * @param {string} text
+ * @param {string[]} books
+ * @returns {?{word:string, scope:Object}}
+ */
+export function parseCountQuestion(text, books) {
+  var s = String(text == null ? '' : text).replace(/\s+/g, ' ').replace(/[\s?!.]+$/, '').trim();
+  var m = s.match(/^(?:how many times|how often) (?:does|do|did|is|are|was) (.+?) (?:show(?:s|ed)? up|appear(?:s|ed)?|occur(?:s|red)?|come(?:s)? up|used|found|mentioned)(?: (?:in|within|throughout) (.+))?$/i)
+    || s.match(/^(?:how many times|how often) (?:is|are|was) (.+?) in (.+)$/i)
+    || s.match(/^count (.+?) in (.+)$/i);
+  if (!m) return null;
+  var word = m[1].replace(/^(the )?((greek|hebrew) )?word /i, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  var scope = parseCountScope(m[2] || '', books);
+  if (!word || !scope || word.split(' ').length > 4) return null;
+  return { word: word, scope: scope };
+}

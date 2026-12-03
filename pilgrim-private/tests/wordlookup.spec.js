@@ -218,7 +218,7 @@ test.describe('Pilgrim Private: Look Up Word (v4.70.0, qa-local, localhost only)
     const markVerses = mac('41').filter(v => uses(v)).length;
     const box = result(page).locator('#lex-count');
     const mark = box.locator('button', { hasText: 'Mark' });
-    await expect(mark).toHaveText('Mark ' + inMark);
+    await expect(mark).toHaveText('Mark (' + inMark + ')');
     await mark.click();
     await expect(result(page).locator('#lex-conc-title')).toContainText('Mark: ' + markVerses + ' Verses');
     for (const ref of await result(page).locator('.lex-occur-ref').allTextContents()) expect(ref).toMatch(/^Mark /);
@@ -233,6 +233,80 @@ test.describe('Pilgrim Private: Look Up Word (v4.70.0, qa-local, localhost only)
     await lookup(page, 'G2117');
     await expect(result(page).locator('.lex-occur').first()).toBeVisible();
     await expect(result(page).locator('#lex-count')).toBeEmpty();
+    expect(app.errors).toEqual([]);
+  });
+});
+
+test.describe('Pilgrim Guide word counts (v4.72.0)', () => {
+  const mac = () => Object.entries(J('../macula/41.json'));
+  const markCount = (c1, c2) => mac().filter(([k]) => { const c = +k.split(':')[0]; return c >= c1 && c <= c2; })
+    .reduce((a, [, v]) => a + v.filter(w => w.strongs === 'G2117').length, 0);
+  const bubbles = (page) => page.locator('#pg-messages .pg-msg.assistant');
+
+  async function openGuide(browser, baseURL, block) {
+    app = await openApp(browser, baseURL, block);
+    await app.page.evaluate(() => { window.closeLexiconModal(); window.openPilgrimGuide(); });
+    return app.page;
+  }
+  async function ask(page, text) {
+    const n = await bubbles(page).count();
+    await page.fill('#pg-input', text);
+    await page.press('#pg-input', 'Enter');
+    await expect(bubbles(page)).toHaveCount(n + 1);
+    return bubbles(page).nth(n);
+  }
+
+  test('counts a book and a chapter range without the AI, survives a reload, opens Look Up Word', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);   // every non-local request is blocked, so no AI can answer
+    await expect(await ask(page, 'How many times does euthys show up in Mark?')).toContainText('G2117) is used ' + markCount(1, 16) + ' times');
+    await expect(await ask(page, 'how often is euthys used in Mark 1-3?')).toContainText('is used ' + markCount(1, 3) + ' times');
+    await expect(await ask(page, 'How many times does euthys appear in Mark 20?')).toContainText('has 16 chapters');
+    await page.reload();
+    await page.waitForFunction(() => typeof window.openPilgrimGuide === 'function');
+    await page.evaluate(() => { ['ai-lockdown-overlay', 'ob-overlay', 'tour-offer-overlay'].forEach(i => { const o = document.getElementById(i); if (o) o.remove(); }); window.openPilgrimGuide(); });
+    await page.locator('.pg-wc-open').first().click();
+    await expect(page.locator('#lex-conc-title')).toContainText('Mark:');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('an English word offers original-language words to pick from', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);
+    const picker = await ask(page, 'How many times is love in John?');
+    await expect(picker).toContainText('not English words');
+    await picker.locator('.pg-wc-pick', { hasText: 'G26 ' }).or(picker.locator('.pg-wc-pick').first()).first().click();
+    await expect(bubbles(page).last()).toContainText('in John.');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('no number is given when the count data cannot load', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL, ['occurrence-counts.json']);
+    await expect(await ask(page, 'How many times does euthys show up in Mark?')).toContainText('can’t give a count');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('the AI path reads only the word and place; its numbers and swapped words are ignored', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);
+    let env = { mode: 'word_count', word: 'euthys', scope: 'Mark', reply: '999 times' };
+    await page.route(/\/groq$/, r => r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(env) } }] }) }));
+    const a = await ask(page, 'In Mark, tally euthys for me');
+    await expect(a).toContainText('is used ' + markCount(1, 16) + ' times');
+    await expect(a).not.toContainText('999');
+    env = { mode: 'word_count', word: 'G26', scope: 'John' };
+    await expect(await ask(page, 'tally that charity word for me')).toContainText('Tell me the word');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('an older or damaged saved chat still opens', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);
+    await page.evaluate(() => localStorage.setItem('bsn_pgchat_qa-local', JSON.stringify([
+      { role: 'user', content: 'old question' }, { role: 'assistant', content: 'old answer' },
+      { role: 'user', content: 'q' }, { role: 'assistant', type: 'word-pick', content: 'damaged picker', picks: 'x' }])));
+    await page.reload();
+    await page.waitForFunction(() => typeof window.openPilgrimGuide === 'function');
+    await page.evaluate(() => window.openPilgrimGuide());
+    await expect(page.locator('#pg-messages')).toContainText('old answer');
+    await expect(page.locator('#pg-messages')).toContainText('damaged picker');
+    await expect(page.locator('.pg-wc-pick')).toHaveCount(0);
     expect(app.errors).toEqual([]);
   });
 });

@@ -139,6 +139,17 @@ print(json.dumps({'stem': [b.eng_stem(w) for w in a['words']], 'key': [list(b.en
   const st = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   ok('the service worker precache lists the new module', /wordlookup-core\.js\?v=/.test(st));
 
+  // ── Pilgrim Guide count questions (v4.72.0) ──
+  const PGB = ['Mark', 'Luke', 'John', '1 John', 'Psalms', 'Acts'];
+  const q = (t) => { const r = W.parseCountQuestion(t, PGB); return r && [r.word, r.scope.book, r.scope.c1, r.scope.c2, r.scope.verses]; };
+  eq('count: book', q('How many times does euthys show up in Mark?'), ['euthys', 'Mark', 0, 0, false]);
+  eq('count: chapter range', q('how often is the Greek word euthys used in Mark chapters 1 to 3'), ['euthys', 'Mark', 1, 3, false]);
+  eq('count: chapter of', q('How many times does agape appear in chapter 4 of 1st John?'), ['agape', '1 John', 4, 4, false]);
+  eq('count: verse range keeps the chapter', q('count agape in John 4:1-9'), ['agape', 'John', 4, 4, true]);
+  eq('count: whole Bible', q('how many times is G2117 used?'), ['G2117', '', 0, 0, false]);
+  eq('count: unknown place goes to the AI', q('how many times does love appear in the letters of Paul'), null);
+  eq('count: an app question is not a count', q('how do I back up my studies?'), null);
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
