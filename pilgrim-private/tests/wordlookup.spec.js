@@ -278,6 +278,47 @@ test.describe('Pilgrim Guide word counts (v4.72.0)', () => {
     expect(app.errors).toEqual([]);
   });
 
+  test('Show more adds 15 words, is not saved, and rebuilds after a reload (v4.72.1)', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);
+    const picker = await ask(page, 'How many times is love in John?');
+    const picks = picker.locator('.pg-wc-pick'), more = picker.locator('.pg-wc-more');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bsn_pgchat_qa-local'))[1]);
+    const total = (await saved()).total;
+    expect(total).toBeGreaterThan(23);
+    await expect(picks).toHaveCount(8);
+    await expect(more).toHaveText('Show more (' + (total - 8) + ' left)');
+    await more.click();
+    await expect(picks).toHaveCount(23);
+    await expect(more).toHaveText('Show more (' + (total - 23) + ' left)');
+    const m = await saved();
+    expect([m.picks.length, m.extra, m.shown]).toEqual([8, undefined, undefined]);
+    await page.reload();
+    await page.waitForFunction(() => typeof window.openPilgrimGuide === 'function');
+    await page.evaluate(() => { ['ai-lockdown-overlay', 'ob-overlay', 'tour-offer-overlay'].forEach(i => { const o = document.getElementById(i); if (o) o.remove(); }); window.openPilgrimGuide(); });
+    await expect(picks).toHaveCount(8);
+    for (let n = 8; n < total; n += 15) { await more.click(); await expect(picks).toHaveCount(Math.min(n + 15, total)); }
+    await expect(picks).toHaveCount(total);
+    await expect(more).toHaveCount(0);
+    await picks.last().click();
+    await expect(bubbles(page).last()).toContainText('in John.');
+    expect(app.errors).toEqual([]);
+  });
+
+  test('a v4.72.0 saved pick list still opens and works', async ({ browser, baseURL }) => {
+    const page = await openGuide(browser, baseURL);
+    await page.evaluate(() => localStorage.setItem('bsn_pgchat_qa-local', JSON.stringify([
+      { role: 'user', content: 'q' }, { role: 'assistant', type: 'word-pick', content: 'Which word?', word: 'love',
+        scope: { book: 'John', c1: 0, c2: 0 }, picks: [{ sn: 'G26', w: 'agape' }] }])));
+    await page.reload();
+    await page.waitForFunction(() => typeof window.openPilgrimGuide === 'function');
+    await page.evaluate(() => { ['ai-lockdown-overlay', 'ob-overlay', 'tour-offer-overlay'].forEach(i => { const o = document.getElementById(i); if (o) o.remove(); }); window.openPilgrimGuide(); });
+    await expect(page.locator('.pg-wc-pick')).toHaveCount(1);
+    await expect(page.locator('.pg-wc-more')).toHaveCount(0);
+    await page.locator('.pg-wc-pick').click();
+    await expect(bubbles(page).last()).toContainText('in John.');
+    expect(app.errors).toEqual([]);
+  });
+
   test('no number is given when the count data cannot load', async ({ browser, baseURL }) => {
     const page = await openGuide(browser, baseURL, ['occurrence-counts.json']);
     await expect(await ask(page, 'How many times does euthys show up in Mark?')).toContainText('can’t give a count');

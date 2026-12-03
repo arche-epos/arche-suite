@@ -584,7 +584,15 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.72.0',date:'Dec 2, 2026',label:'Latest — untested',
+    version:'4.72.1',date:'Dec 2, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: Pilgrim Guide's word pick list has a \"Show more\" button. It starts with 8 words and each tap adds 15. After you reopen the app the list starts at 8 again.",
+      "note: your studies, saved words, sync and backups do not change. The saved Guide chat on this device now also records how many words matched. Cache-buster bumped to 4.72.1."
+    ]
+  },
+  {
+    version:'4.72.0',date:'Dec 2, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Pilgrim Guide can count words. Ask \"How many times does euthys show up in Mark?\" for the whole Bible, one book, or chapters in a book. The number comes from the same data as Look Up Word, never from the AI.",

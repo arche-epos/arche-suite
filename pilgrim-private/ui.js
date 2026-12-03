@@ -30,29 +30,29 @@ import {
   parseVerseChunks,
   // Section 29 — changelog
   CHANGELOG
-} from './utils.js?v=4.72.0';
-import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.72.0';
+} from './utils.js?v=4.72.1';
+import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.72.1';
 
 import {
   wireCallbacks, loadStudies, persist, openStudy, saveStudy, autoSave,
   deleteStudy, showDeleteModal, showDeleteById, duplicateStudy, syncFromInputs, computeStorageUsage, notifyStorageFull
-} from './storage.js?v=4.72.0';
+} from './storage.js?v=4.72.1';
 
 import {
   mediaExportTranscripts, mediaImportTranscripts, mediaClearAll, trRefresh, openConfirm, mediaHasTranscript, mediaHasRecording
-} from './media.js?v=4.72.0';
+} from './media.js?v=4.72.1';
 
 import {
   ttsToggleAI, ttsToggleField, ttsToggleScr, ttsToggleRead, ttsPlayReadFrom,
   loadTTSSett, initTTSVoices, ttsRestart, setTTSVoice,
   setTTSRate, adjustTTSRate, updateTTSRateUI, ttsTestVoice, saveTTSSett, ttsPause,
   _ttsSource, _ttsIdx, _ttsActive
-} from './tts.js?v=4.72.0';
+} from './tts.js?v=4.72.1';
 
 import {
   syncToGist, syncFromGist, syncFromGistForce, confirmForcePull,
   gistSetStatus, markDeleted, gistFilename, updateGistStatusDot
-} from './sync.js?v=4.72.0';
+} from './sync.js?v=4.72.1';
 
 import {
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText,
@@ -74,13 +74,13 @@ import {
   resEditTitle, confirmRenameRes, renderResources, renderFieldTiles, resInsertText,
   aiActiveTab, aiPanelResults, buildWordStudyExportRows,
   wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount
-} from './studyTools.js?v=4.72.0';
+} from './studyTools.js?v=4.72.1';
 
 import {
   memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList, memExportStore, memHasData, memMergeRemote
-} from './memory.js?v=4.72.0';
-import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.72.0';
-import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.72.0';
+} from './memory.js?v=4.72.1';
+import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.72.1';
+import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.72.1';
 
 // ── Module-local state (only used within ui.js) ─────────────────────────────
 // These were global vars in the monolith; narrowed to module scope here since
@@ -306,7 +306,7 @@ async function _pgFetchReference(){
 function _pgSaveChat(){
   try{
     var msgs=_pgMessages.slice(-PG_CHAT_MAX_MSGS).map(function(m){
-      var c={};for(var k in m){if(k!=='altLoading')c[k]=m[k];}
+      var c={};for(var k in m){if(k!=='altLoading'&&k!=='extra'&&k!=='shown')c[k]=m[k];}
       return c;
     });
     while(msgs.length&&msgs[0].role!=='user')msgs.shift();
@@ -401,7 +401,10 @@ function _pgRenderMessages(){
 // ── Word counts (v4.72.0) ───────────────────────────────────────────────────
 // "How many times does euthys show up in Mark?" is answered from the same data as Look Up Word's Times Used box.
 // The app writes the whole answer. The AI is only asked to pull the word and place out of unusual phrasings.
-var PG_MAX_PICKS=8;
+var PG_MAX_PICKS=8;   // words listed (and saved) at first
+var PG_MORE_PICKS=15; // v4.72.1: added by each Show more tap; never saved
+/** The saved words plus any revealed by Show more since the app was opened. */
+function _pgPicks(m){return m.picks.concat((m.extra||[]).slice(0,m.shown||0));}
 function _pgValidSn(sn){return typeof sn==='string'&&/^[GH]\d+$/.test(sn);}
 function _pgValidPick(m){
   var s=m.scope;
@@ -411,11 +414,14 @@ function _pgValidPick(m){
 function _pgRenderCountMsg(m,i){
   var h='<div class="pg-msg assistant">'+mdToHtml(m.content);
   if(m.type==='word-pick'){
-    h+=m.picks.map(function(p,pi){
+    var picks=_pgPicks(m);
+    h+=picks.map(function(p,pi){
       return '<button class="btn btn-sec btn-sm pg-wc-pick" style="display:block;width:100%;text-align:left;margin-top:6px;min-height:44px" onclick="_pgPickWord('+i+','+pi+')">'
         +escHtml(p.w)+' <span style="color:var(--txt4);font-weight:400">'+escHtml(p.t||'')+' · '+escHtml(p.sn)+'</span>'
         +(p.d?'<span style="display:block;color:var(--txt3);font-weight:400">'+escHtml(p.d)+'</span>':'')+'</button>';
     }).join('');
+    var left=typeof m.total==='number'&&typeof m.word==='string'?m.total-picks.length:0;
+    if(left>0)h+='<button class="btn btn-ghost btn-sm pg-wc-more" style="display:block;width:100%;margin-top:6px;min-height:44px" onclick="_pgMoreWords('+i+')">Show more ('+left+' left)</button>';
   }else{
     h+='<button class="btn btn-sec btn-sm pg-wc-open" style="margin-top:8px" onclick="_pgOpenWordCount('+i+')">Open in Look Up Word</button>';
   }
@@ -452,20 +458,19 @@ async function _pgCountMessage(sn,scope){
     return {role:'assistant',content:'I couldn’t load the word data, so I can’t give a count. Check your connection, or download **Word study data** in Settings > Offline Downloads, then ask again.'};
   }
 }
+function _pgPickOf(s){return {sn:s.strongsNumber,w:s.originalWord,t:s.transliteration,d:s.differentiator};}
 /** The answer, or a pick list, for a typed word. null when the word matches nothing. */
 async function _pgWordReply(word,scope){
   var found=await wordCountSenses(word);
   var senses=found.senses;
   if(!senses.length)return null;
   if(!found.english&&senses.length===1)return _pgCountMessage(senses[0].strongsNumber,scope);
-  var picks=senses.slice(0,PG_MAX_PICKS).map(function(s){
-    return {sn:s.strongsNumber,w:s.originalWord,t:s.transliteration,d:s.differentiator};
-  });
+  var picks=senses.slice(0,PG_MAX_PICKS).map(_pgPickOf);
   var intro=found.english
     ?'I count Greek and Hebrew words, not English words. Which word behind “'+word+'” do you mean?'
     :'“'+word+'” matches more than one word. Which one do you mean?';
-  if(senses.length>picks.length)intro+=' (Showing the first '+picks.length+'. Look Up Word lists all '+senses.length+'.)';
-  return {role:'assistant',type:'word-pick',content:intro,word:word,scope:scope,picks:picks};
+  if(senses.length>picks.length)intro+=' ('+senses.length+' words match.)';
+  return {role:'assistant',type:'word-pick',content:intro,word:word,scope:scope,picks:picks,total:senses.length};
 }
 function _pgAddTurn(text,reply){
   _pgMessages.push({role:'user',content:text,display:text});
@@ -507,12 +512,34 @@ async function _pgReplyFromEnvelope(env){
 }
 async function _pgPickWord(i,pi){
   var m=_pgMessages[i];
-  if(_pgLoading||!m||m.type!=='word-pick'||!m.picks[pi])return;
+  if(_pgLoading||!m||m.type!=='word-pick'||!_pgPicks(m)[pi])return;
   _pgLoading=true;
-  var p=m.picks[pi];
+  var p=_pgPicks(m)[pi];
   try{
     var reply=await _pgCountMessage(p.sn,m.scope);
     _pgAddTurn('Count '+p.w+' ('+p.sn+') in '+_pgScopeLabel(m.scope),reply);
+  }finally{_pgLoading=false;}
+}
+/** Reveals the next words. The full list is not saved, so it is rebuilt from the typed word on the first tap. */
+async function _pgMoreWords(i){
+  var m=_pgMessages[i];
+  if(_pgLoading||!m||m.type!=='word-pick')return;
+  _pgLoading=true;
+  try{
+    if(!m.extra){
+      var have=m.picks.map(function(p){return p.sn;});
+      var rest=(await wordCountSenses(m.word)).senses.filter(function(s){return have.indexOf(s.strongsNumber)<0;}).map(_pgPickOf);
+      if(!rest.length)throw new Error('no further words');
+      m.extra=rest;
+    }
+    m.shown=(m.shown||0)+PG_MORE_PICKS;
+    // keep the reader's place instead of jumping to the bottom of the chat
+    var el=document.getElementById('pg-messages'),top=el?el.scrollTop:0;
+    _pgRenderMessages();
+    if(el)el.scrollTop=top;
+  }catch(e){
+    logError('Pilgrim Guide: more words',e);
+    toast('Could not load more words. Check your connection and try again.');
   }finally{_pgLoading=false;}
 }
 function _pgOpenWordCount(i){
@@ -4694,7 +4721,7 @@ export {
   refreshForUpdate, dismissUpdateBanner,
   checkAboutUpdate, forceRefreshApp, aboutReload,
   // Pilgrim Guide — App Help mode (added Sep 7 2026)
-  closePilgrimGuide, pilgrimGuideSend, _pgPickWord, _pgOpenWordCount,
+  closePilgrimGuide, pilgrimGuideSend, _pgPickWord, _pgMoreWords, _pgOpenWordCount,
   // Pilgrim Guide — Scripture Finder result actions (added Sep 8 2026, export
   // gap fixed Sep 10 2026 — these were unreachable from onclick= until now)
   _pgOpenInRead, _pgDeeperDive, _pgSearchAllTranslations,
