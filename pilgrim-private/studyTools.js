@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.3';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.3';
-import { openConfirm } from './media.js?v=4.73.3';
-import { syncToGist } from './sync.js?v=4.73.3';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.3';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.3';
-import { decodeMorph } from './morph.js?v=4.73.3';
-import { hebrewVerses } from './versemap.js?v=4.73.3';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.3';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.4';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.4';
+import { openConfirm } from './media.js?v=4.73.4';
+import { syncToGist } from './sync.js?v=4.73.4';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.4';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.4';
+import { decodeMorph } from './morph.js?v=4.73.4';
+import { hebrewVerses } from './versemap.js?v=4.73.4';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.4';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -1386,7 +1386,7 @@ async function buildOrigLangGuard(ref,scope){
     });
     g.allowedStrongs=lg.allowedStrongs||[];
     if(lines.length)g.listText=lines.join('\n');
-  }catch(e){}
+  }catch(e){ /* grounding list is best-effort; a failure keeps what was built so far */ }
   return g;
 }
 /**
@@ -2198,7 +2198,7 @@ function renderWordList(){
     });
   });
   // Also include words saved without a study open
-  try{var gw=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');gw.forEach(function(w){words.push(Object.assign({},w,{_studyTitle:'(no study)',_studyId:null}));});}catch(e){}
+  try{var gw=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');gw.forEach(function(w){words.push(Object.assign({},w,{_studyTitle:'(no study)',_studyId:null}));});}catch(e){ /* unreadable saved words: treat as none */ }
   words.sort(function(a,b){return (a.query||'').localeCompare(b.query||'');});
   _wlCache=words;
   var el=document.getElementById('word-list');if(!el)return;
@@ -2280,7 +2280,7 @@ function swRemove(btn){var i=parseInt(btn.getAttribute('data-swi'));var w=_swCac
  */
 function showWordDetail(studyId,wordId){
   if(!studyId){
-    try{var gw=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');var w=gw.find(function(x){return x.id===wordId;});if(w)_showWordOverlay(w);}catch(e){}
+    try{var gw=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');var w=gw.find(function(x){return x.id===wordId;});if(w)_showWordOverlay(w);}catch(e){ /* unreadable saved words: nothing to open */ }
     return;
   }
   var s=studies.find(function(x){return x.id===studyId;});
@@ -2350,7 +2350,7 @@ function saveLexWord(){
   if(toStudy&&!cur){toast('Open a study first to save to it');return;}
   // Standalone global store: used when saving a word with no study open (no cur to attach to)
   if(toGlobal&&!toStudy&&!cur){
-    var gWords=[];try{gWords=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');}catch(e){}
+    var gWords=[];try{gWords=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');}catch(e){ /* unreadable saved words: treat as none */ }
     var ar2=activeRef();
     var gWord={id:String(Date.now()+Math.random()),query:_lexLastResult.query,englishGloss:_lexLastResult.englishGloss||'',strongsNumber:_lexLastResult.strongsNumber||'',html:_lexLastResult.html,reference:ar2?ar2.reference:'',savedAt:new Date().toISOString(),inGlobal:true,inStudy:false,_studyId:null,_studyTitle:'(no study)'};
     var gDup=gWords.some(function(w){return w.query===gWord.query;}); // v4.55.0: tell the user when the word was already saved
@@ -2528,13 +2528,13 @@ async function _lexShowNamePron(res,namePron){
       (say?'<button type="button" class="lex-name-spk" aria-label="Hear '+escHtml(hit.name)+'">&#128266;</button>':'')+'</div>');
     var b=res.querySelector('.lex-name-spk');
     if(b)b.addEventListener('click',function(){_lexSpeakName(say);});
-  }catch(e){}
+  }catch(e){ /* name pronunciation is optional: any failure leaves Look Up Word unchanged */ }
 }
 /** Speaks a name's pronunciation with the phone's own voice (the voice picked for reading, if one is set). Stops Listen first. */
 function _lexSpeakName(text){
   if(!text)return;
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){toast('Text-to-speech not supported in this browser');return;}
-  try{ttsStop();}catch(e){}
+  try{ttsStop();}catch(e){ /* stopping speech is best-effort */ }
   var u=new SpeechSynthesisUtterance(text);
   u.lang='en-US';u.rate=0.85;u.pitch=1;
   var v=ttsGetVoice();if(v)u.voice=v;
@@ -2556,7 +2556,7 @@ function _lexSpeakName(text){
 async function _lexClassify(query){
   var gi=await getGlossIndex();
   var pi=null;
-  try{pi=await getPhraseIndex();}catch(e){}
+  try{pi=await getPhraseIndex();}catch(e){ /* the phrase index is optional: lookup goes on without it */ }
   var m=engLookup(query,gi,pi);
   if(!m.nums.length)return [];
   var q=query.toLowerCase().trim();
@@ -2585,7 +2585,7 @@ async function _lexClassify(query){
   try{
     var oi=await fetchGroundData('strongs/occurrence-index.json');
     out.forEach(function(s){var enc=oi&&oi.o&&oi.o[s.strongsNumber];s._verses=enc?enc.split(',').length:0;});
-  }catch(e){}
+  }catch(e){ /* ranking by verse count is optional: without the index only the tier rule applies */ }
   out.sort(function(a,b){return (a._ex-b._ex)||(a._tier-b._tier)||(a._hit-b._hit)||(b._verses-a._verses)||(a._idx-b._idx);});
   return out;
 }
@@ -2655,7 +2655,7 @@ async function _lexTranslitSenses(query){
 async function _lexFormNote(found,query,isOT){
   if(!found||!found.length)return '';
   var flat=null;
-  try{flat=(await getOccurrenceFlat()).flat;}catch(e){}
+  try{flat=(await getOccurrenceFlat()).flat;}catch(e){ /* the occurrence list is optional: examples are simply left out */ }
   var shown=found.slice(0,4);
   var forms=[];shown.forEach(function(f){if(forms.indexOf(f.form)<0)forms.push(f.form);});
   // The form to show for a word: its surface spelling, else its form.
@@ -2752,7 +2752,7 @@ function _trackWordSense(query,strongsNumber){
   if(!strongsNumber)return;
   try{
     fetch(WORKER_URL+'/track',{method:'POST',headers:{'Content-Type':'application/json','X-Tester-Id':ACTIVE_USER||'unknown'},body:JSON.stringify({wordSense:{query:query,strongsNumber:strongsNumber}})}).catch(function(){});
-  }catch(e){}
+  }catch(e){ /* tracking is fire-and-forget and must never affect the lookup */ }
 }
 
 /**

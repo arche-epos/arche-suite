@@ -30,29 +30,29 @@ import {
   parseVerseChunks,
   // Section 29 — changelog
   CHANGELOG
-} from './utils.js?v=4.73.3';
-import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
+import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.4';
 
 import {
   wireCallbacks, loadStudies, persist, openStudy, saveStudy, autoSave,
   deleteStudy, showDeleteModal, showDeleteById, duplicateStudy, syncFromInputs, computeStorageUsage, notifyStorageFull
-} from './storage.js?v=4.73.3';
+} from './storage.js?v=4.73.4';
 
 import {
   mediaExportTranscripts, mediaImportTranscripts, mediaClearAll, trRefresh, openConfirm, mediaHasTranscript, mediaHasRecording
-} from './media.js?v=4.73.3';
+} from './media.js?v=4.73.4';
 
 import {
   ttsToggleAI, ttsToggleField, ttsToggleScr, ttsToggleRead, ttsPlayReadFrom,
   loadTTSSett, initTTSVoices, ttsRestart, setTTSVoice,
   setTTSRate, adjustTTSRate, updateTTSRateUI, ttsTestVoice, saveTTSSett, ttsPause,
   _ttsSource, _ttsIdx, _ttsActive
-} from './tts.js?v=4.73.3';
+} from './tts.js?v=4.73.4';
 
 import {
   syncToGist, syncFromGist, syncFromGistForce, confirmForcePull,
   gistSetStatus, markDeleted, gistFilename, updateGistStatusDot
-} from './sync.js?v=4.73.3';
+} from './sync.js?v=4.73.4';
 
 import {
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText,
@@ -74,13 +74,13 @@ import {
   resEditTitle, confirmRenameRes, renderResources, renderFieldTiles, resInsertText,
   aiActiveTab, aiPanelResults, buildWordStudyExportRows,
   wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount
-} from './studyTools.js?v=4.73.3';
+} from './studyTools.js?v=4.73.4';
 
 import {
   memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList, memExportStore, memHasData, memMergeRemote
-} from './memory.js?v=4.73.3';
-import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.3';
-import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.3';
+} from './memory.js?v=4.73.4';
+import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.4';
+import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.4';
 
 // ── Module-local state (only used within ui.js) ─────────────────────────────
 // These were global vars in the monolith; narrowed to module scope here since
@@ -799,7 +799,7 @@ function _pgParseEnvelope(raw){
   try{
     var obj=JSON.parse(s);
     if(obj&&typeof obj==='object'&&obj.mode)return obj;
-  }catch(e){}
+  }catch(e){ /* not JSON: fall through to the plain-text reply below */ }
   return {mode:'app_help',reply:raw};
 }
 
@@ -1823,7 +1823,7 @@ async function exportPDF(opts){
     var total=doc.internal.getNumberOfPages();
     for(var i=1;i<=total;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(100,95,90);var footY=ph-26;doc.setFillColor(140,105,30);doc.rect(mgL,footY-4,cw,0.4,'F');doc.text('Arch\xe9 Pilgrim  \u2014  '+(activeRefText||'')+' \u2014 Page '+i+' of '+total,mgL,footY);}
     var fname=pdfSafe((cur.title||'study').replace(/[^a-z0-9]/gi,'_'))+'_'+(cur.date||'undated')+'.pdf';
-    if(navigator.share&&/Mobi|Android/i.test(navigator.userAgent)){try{var blob=doc.output('blob'),file=new File([blob],fname,{type:'application/pdf'});await navigator.share({files:[file],title:cur.title||'Arche Pilgrim Study'});toast('PDF shared');return;}catch(e){}}
+    if(navigator.share&&/Mobi|Android/i.test(navigator.userAgent)){try{var blob=doc.output('blob'),file=new File([blob],fname,{type:'application/pdf'});await navigator.share({files:[file],title:cur.title||'Arche Pilgrim Study'});toast('PDF shared');return;}catch(e){ /* share failed or was cancelled: fall through to the normal download */ }}
     doc.save(fname);toast('PDF downloaded');
   }catch(e){logError('PDF Export',e);toast('PDF error: '+e.message);console.error(e);}
 }
@@ -2201,7 +2201,7 @@ function loadSett(){try{var s=JSON.parse(localStorage.getItem(SK_SETT));if(s)Obj
   // Apply defaults for any settings key absent from the stored object
   if(!sett.scrMode)sett.scrMode='auto';if(!sett.defaultTrans)sett.defaultTrans='esv';if(typeof sett.diagFeedback==='undefined')sett.diagFeedback=false;
   if(!sett.theme)sett.theme='light';if(!sett.fontFamily)sett.fontFamily='original';if(typeof sett.fontScale!=='number')sett.fontScale=1;
-  updateDefaultTransUI();applyAppearance();}catch(e){}}
+  updateDefaultTransUI();applyAppearance();}catch(e){ /* unreadable saved settings: keep the defaults */ }}
 /**
  * Sets the default Bible translation, persists settings, and updates the translation UI.
  * @param {string} val - Translation abbreviation (e.g. 'esv', 'nasb', 'nkjv').
@@ -3520,10 +3520,10 @@ function tourOffsetDate(daysAgo){var dt=new Date();dt.setDate(dt.getDate()-daysA
  * entry first so re-running the tour can't stack duplicates.
  */
 function tourSaveDemoWord(){
-  var gWords=[];try{gWords=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');}catch(e){}
+  var gWords=[];try{gWords=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');}catch(e){ /* unreadable saved words: treat as none */ }
   gWords=gWords.filter(function(w){return !w._tourDemo;});
   gWords.push({id:'tourdemo_word',query:"Archē",html:'<p><strong>Arch\u0113 (\u1f00\u03c1\u03c7\u03ae)</strong> \u2014 Greek for "beginning" or "origin." Strong\u2019s G746.</p><p>Used in John 1:1, "In the beginning was the Word," and Genesis 1:1 (LXX). Carries a double sense: a starting point in time, and a governing first principle.</p>',reference:'John 1:1',savedAt:new Date().toISOString(),inGlobal:true,inStudy:false,_studyId:null,_studyTitle:'(no study)',_tourDemo:true});
-  try{localStorage.setItem(SK_WORDS,JSON.stringify(gWords));}catch(e){}
+  try{localStorage.setItem(SK_WORDS,JSON.stringify(gWords));}catch(e){ /* the demo word is optional: a full device just skips it */ }
 }
 /**
  * Seeds five tagged demo studies across different books, dates, and AI tool
@@ -3570,7 +3570,7 @@ function tourCleanupDemoData(){
     var gw=JSON.parse(localStorage.getItem(SK_WORDS)||'[]');
     var kept=gw.filter(function(w){return !w._tourDemo;});
     if(kept.length!==gw.length)localStorage.setItem(SK_WORDS,JSON.stringify(kept));
-  }catch(e){}
+  }catch(e){ /* unreadable saved words: leave them alone */ }
   var backupKey=SK_STREAK+'_tourbak';
   var backup=localStorage.getItem(backupKey);
   if(backup!==null){
@@ -4184,7 +4184,7 @@ async function submitFeedback(){
     var failCount=_diagResults.filter(function(r){return r.status==='fail';}).length;
     var appVersion=CHANGELOG&&CHANGELOG[0]?CHANGELOG[0].version:'unknown';
     // Try to get version from CHANGELOG var
-    try{appVersion=CHANGELOG[0].version;}catch(e){}
+    try{appVersion=CHANGELOG[0].version;}catch(e){ /* keep the 'unknown' version */ }
     var systemInfo={
       appVersion:appVersion,
       device:device,os:os,browser:browser,
@@ -4350,7 +4350,7 @@ function checkAiLockdownNotice(){
  * Settings > What's New with the newest entry expanded.
  */
 function ackAiLockdownNotice(){
-  try{localStorage.setItem('bsn_ai_lockdown_ack_'+ACTIVE_USER,'1');}catch(e){}
+  try{localStorage.setItem('bsn_ai_lockdown_ack_'+ACTIVE_USER,'1');}catch(e){ /* a full device only means the notice may show again */ }
   var ov=document.getElementById('ai-lockdown-overlay');
   if(ov)ov.classList.remove('on');
   window._skipSettingsTourOnce=true; // v4.47.1: don't let the Settings tour cover What's New; it still auto-offers on the next Settings visit

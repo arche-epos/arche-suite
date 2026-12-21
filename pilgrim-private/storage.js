@@ -14,8 +14,8 @@ import {
   toast, toastSuccess, closeOverlay,
   migrateStudy, activeRef,
   logError, trackEvent
-} from './utils.js?v=4.73.3';
-import { mediaDeleteStudy, trRefresh } from './media.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
+import { mediaDeleteStudy, trRefresh } from './media.js?v=4.73.4';
 
 // ── Callbacks wired by app.js ──────────────────────────────────────────────
 // S08 calls into ui.js and sync.js. To avoid circular imports,
@@ -142,11 +142,11 @@ export function computeStorageUsage() {
       total += n;
       if (k === SK) studiesChars = n;
     }
-  } catch (e) {}
+  } catch (e) { /* size count is best-effort; partial totals still show */ }
   var photos = 0;
   try {
     studies.forEach(function(st) { (st.resources || []).forEach(function(r) { if (r.dataUrl) photos += r.dataUrl.length; }); });
-  } catch (e) {}
+  } catch (e) { /* photo count is best-effort */ }
   return { total: total, studies: studiesChars - photos, photos: photos, other: total - studiesChars, limit: 5000000 };
 }
 

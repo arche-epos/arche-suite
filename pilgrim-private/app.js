@@ -5,37 +5,37 @@
 
 import {
   CHANGELOG, setAppHeight, updateOffline, todayStr, logError
-} from './utils.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
 
 import {
   wireCallbacks, loadStudies, autoSave, reportStorageSnapshot
-} from './storage.js?v=4.73.3';
+} from './storage.js?v=4.73.4';
 
 import {
   syncToGist, markDeleted
-} from './sync.js?v=4.73.3';
+} from './sync.js?v=4.73.4';
 
 import {
   loadTTSSett, initTTSVoices, ttsSyncAfterResume
-} from './tts.js?v=4.73.3';
+} from './tts.js?v=4.73.4';
 
-import { mediaInit } from './media.js?v=4.73.3';
+import { mediaInit } from './media.js?v=4.73.4';
 
-import { memWireSync } from './memory.js?v=4.73.3';
-import { rpWireSync } from './readingplan.js?v=4.73.3';
-import { cleanupLegacyWorkers, startShell } from './shell.js?v=4.73.3';
+import { memWireSync } from './memory.js?v=4.73.4';
+import { rpWireSync } from './readingplan.js?v=4.73.4';
+import { cleanupLegacyWorkers, startShell } from './shell.js?v=4.73.4';
 
 // Namespace imports give live bindings for all exports of each module
-import * as Utils from './utils.js?v=4.73.3';
-import * as Storage from './storage.js?v=4.73.3';
-import * as TTS from './tts.js?v=4.73.3';
-import * as Sync from './sync.js?v=4.73.3';
-import * as StudyTools from './studyTools.js?v=4.73.3';
-import * as UI from './ui.js?v=4.73.3';
-import * as Media from './media.js?v=4.73.3';
-import * as Memory from './memory.js?v=4.73.3';
-import * as ReadingPlan from './readingplan.js?v=4.73.3';
-import * as Offline from './offline.js?v=4.73.3';
+import * as Utils from './utils.js?v=4.73.4';
+import * as Storage from './storage.js?v=4.73.4';
+import * as TTS from './tts.js?v=4.73.4';
+import * as Sync from './sync.js?v=4.73.4';
+import * as StudyTools from './studyTools.js?v=4.73.4';
+import * as UI from './ui.js?v=4.73.4';
+import * as Media from './media.js?v=4.73.4';
+import * as Memory from './memory.js?v=4.73.4';
+import * as ReadingPlan from './readingplan.js?v=4.73.4';
+import * as Offline from './offline.js?v=4.73.4';
 
 // ── Wire storage callbacks (breaks storage ↔ ui circular dep) ───────────────
 wireCallbacks({
@@ -72,7 +72,8 @@ window.setQOutlineDirty = function(v) { UI.setQOutlineDirty(v); };
 // The live binding getter ensures sync.js always sees ui.js's current array.
 // When sync.js does window.DELETED_TAGS = merged, ui.js must pick it up:
 // ui.js loadDeletedTags/importDataFromFile should call setDeletedTags() instead.
-// TODO (Session 6): move DELETED_TAGS + setDeletedTags to utils.js fully.
+// Known cleanup, deferred on purpose: DELETED_TAGS is declared in two places in ui.js (the same variable) and bridged to window
+// here. Moving it to utils.js touches tag-sync and storage code, so it needs a Data Safety Warning and Boss's go-ahead first.
 Object.defineProperty(window, 'DELETED_TAGS', {
   configurable: true,
   get: () => UI.DELETED_TAGS,

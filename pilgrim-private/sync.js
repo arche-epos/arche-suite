@@ -14,11 +14,11 @@ import {
   toast, toastSuccess,
   migrateStudy, todayStr, logError, trackEvent,
   stripAiResultsForBackup, carryAiResults, makeSafetyCopy
-} from './utils.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
 
-import { persist, reportStorageSnapshot } from './storage.js?v=4.73.3';
-import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.3';
-import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.3';
+import { persist, reportStorageSnapshot } from './storage.js?v=4.73.4';
+import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.4';
+import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.4';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // Tags-module state and UI functions live in ui.js / tags section.
@@ -252,7 +252,7 @@ async function syncToGist(silent){
     var payload=JSON.stringify(payloadObj,null,2);
     var body={description:'Arché · Pilgrim Studies',public:false,files:{}};body.files[gistFilename()]={content:payload};
     var res=await fetch(WORKER_URL+'/gist',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!res.ok){var errBody='';try{errBody=await res.text();}catch(e){}throw new Error('Sync '+res.status+' — '+errBody.slice(0,120));}
+    if(!res.ok){var errBody='';try{errBody=await res.text();}catch(e){ /* the error body only improves the message; ignore read failures */ }throw new Error('Sync '+res.status+' — '+errBody.slice(0,120));}
     // Update local with merged result so all devices stay consistent
     setStudies(mergedStudies);
     setTags(mergedTags);

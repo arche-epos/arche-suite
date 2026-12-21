@@ -13,7 +13,7 @@
 //
 // `format` is 'json' today. It exists so compressed storage can be added later without a rewrite.
 
-import { parseRef, escHtml, toast, logError } from './utils.js?v=4.73.3';
+import { parseRef, escHtml, toast, logError } from './utils.js?v=4.73.4';
 
 /** Where the static study data lives: the same site Pilgrim is served from (archestudytools.com/data/), reached by a relative
  *  path so it is same-origin. v4.68.1: was a jsDelivr mirror, which answered 403 to some phones. studyTools.js reuses this as GROUND_CDN. */
@@ -91,7 +91,7 @@ function openDB() {
     };
     req.onsuccess = function () {
       _db = req.result;
-      _db.onversionchange = function () { try { _db.close(); } catch (e) {} _db = null; };
+      _db.onversionchange = function () { try { _db.close(); } catch (e) { /* closing an old handle may fail harmlessly */ } _db = null; };
       resolve(_db);
     };
     req.onerror = function () { reject(req.error || new Error('Could not open offline storage')); };
@@ -152,7 +152,7 @@ export function offlineInstallPack(meta, entries, onProgress) {
       return run(['data'], 'readwrite', function (t) {
         var st = t.objectStore('data');
         slice.forEach(function (e) { st.put(e[1], dataKey(id, e[0])); size += JSON.stringify(e[1]).length; });
-      }).then(function () { i += slice.length; if (onProgress) { try { onProgress(i, total); } catch (e) {} } return next(); });
+      }).then(function () { i += slice.length; if (onProgress) { try { onProgress(i, total); } catch (e) { /* a failing progress callback must not stop the install */ } } return next(); });
     }
     return next();
   }).then(function () {

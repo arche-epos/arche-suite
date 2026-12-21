@@ -581,7 +581,7 @@ function loadErrorLog(){
 /**
  * Clears the persistent error log.
  */
-function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
+function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){ /* clearing the log is best-effort */ }}
 
 // ── From SECTION 29 — CHANGELOG ──
 // SECTION 29 — CHANGELOG
@@ -590,7 +590,14 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.73.3',date:'Dec 21, 2026',label:'Latest — untested',
+    version:'4.73.4',date:'Dec 21, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "note: every place the app quietly ignores an error now says why in a short comment. Comments only, nothing about how the app works changed."
+    ]
+  },
+  {
+    version:'4.73.3',date:'Dec 21, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "note: every function in the app now has a plain explanation of what it does (about 150 added). Comments only, nothing about how the app works changed."
@@ -3112,7 +3119,7 @@ function makeSafetyCopy(label){
   var keys=[SK,SK_TAGS,SK_TAGS_DEL,SK_WORDS,SK_MEM,SK_READPLAN,SK_STREAK,SK_SETT];
   var snap={t:new Date().toISOString(),label:label||'',keys:{}};
   try{keys.forEach(function(k){var v=localStorage.getItem(k);if(v!==null)snap.keys[k]=v;});}catch(e){return 'fail';}
-  try{localStorage.removeItem(safetyKey());}catch(e){}
+  try{localStorage.removeItem(safetyKey());}catch(e){ /* clearing the safety copy is best-effort */ }
   try{localStorage.setItem(safetyKey(),JSON.stringify(snap));return 'ok';}catch(e){/* too big — retry without photo bytes */}
   try{
     var st=JSON.parse(snap.keys[SK]||'[]');
@@ -3131,7 +3138,7 @@ function safetyCopyInfo(){
  */
 function undoSafetyCopy(){
   var raw=null,o=null;
-  try{raw=localStorage.getItem(safetyKey());o=raw?JSON.parse(raw):null;}catch(e){}
+  try{raw=localStorage.getItem(safetyKey());o=raw?JSON.parse(raw):null;}catch(e){ /* unreadable safety copy: treat as none */ }
   if(!o||!o.keys){toast('No safety copy found');return false;}
   var when=new Date(o.t).toLocaleString();
   if(!confirm('Undo "'+(o.label||'last change')+'"? This puts back the data saved on '+when+(o.noPhotos?' (photos were too large to keep and will be missing)':'')+' and replaces what is on this device now.'))return false;

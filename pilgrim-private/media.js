@@ -13,7 +13,7 @@
 
 import {
   ACTIVE_USER, cur, toast, toastSuccess, escHtml, logError, closeOverlay
-} from './utils.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
 
 var DB_VERSION = 1;
 var STORES = ['transcripts', 'recordings', 'meta'];
@@ -41,7 +41,7 @@ function dbName() { return 'pilgrimMedia_' + ACTIVE_USER; }
 function openDB() {
   var name = dbName();
   if (_db && _dbName === name) return Promise.resolve(_db);
-  if (_db) { try { _db.close(); } catch (e) {} _db = null; _meta = {}; }
+  if (_db) { try { _db.close(); } catch (e) { /* closing an old handle may fail harmlessly */ } _db = null; _meta = {}; }
   return new Promise(function (resolve, reject) {
     if (!window.indexedDB) { reject(new Error('IndexedDB is not available in this browser')); return; }
     var req = indexedDB.open(name, DB_VERSION);
@@ -51,7 +51,7 @@ function openDB() {
     };
     req.onsuccess = function () {
       _db = req.result; _dbName = name;
-      _db.onversionchange = function () { try { _db.close(); } catch (e) {} _db = null; };
+      _db.onversionchange = function () { try { _db.close(); } catch (e) { /* closing an old handle may fail harmlessly */ } _db = null; };
       resolve(_db);
     };
     req.onerror = function () { reject(req.error || new Error('Could not open media storage')); };
@@ -92,7 +92,7 @@ export function mediaInit() {
 
 /** Asks the browser to keep this site's storage persistent so transcripts and recordings are not evicted. Fire-and-forget; failures are ignored. */
 function requestPersist() {
-  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) { /* persistent storage is optional */ }
 }
 
 // Resolves true if there is room for `bytes` (+ headroom); false if storage is short.
@@ -104,7 +104,7 @@ function hasRoom(bytes) {
         return (est.quota - (est.usage || 0)) > bytes + 1024 * 1024;
       }).catch(function () { return true; });
     }
-  } catch (e) {}
+  } catch (e) { /* if the storage estimate is unavailable, assume there is room */ }
   return Promise.resolve(true);
 }
 
@@ -530,7 +530,7 @@ export function trCopy() {
     var ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
-    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* copy unsupported: ok stays false and the failure toast shows */ }
     document.body.removeChild(ta);
     toast(ok ? 'Transcript copied' : 'Copy failed');
   }

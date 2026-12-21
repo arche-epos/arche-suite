@@ -13,7 +13,7 @@ import {
   trackEvent,
   logError,
   toast
-} from './utils.js?v=4.73.3';
+} from './utils.js?v=4.73.4';
 
 // ── Cross-module state accessors (window.* during extraction phase) ─────────
 // These live in studyTools.js (_aiResults(), _aiActiveTab()) and ui.js (Quill).
@@ -436,7 +436,7 @@ function updateTTSRepeatUI(){
 // existing TTS settings object); Repeat is per-session and always starts off.
 var _ttsPracGap=4,_ttsPracRepeat=false,_ttsPracSession=0,_ttsPracTimer=null,_ttsPracCb=null;
 /** Pushes a state ('speaking'|'waiting'|'stopped') to the Practice screen's listener, if any. */
-function _ttsPracSetState(s){if(_ttsPracCb){try{_ttsPracCb(s);}catch(e){}}}
+function _ttsPracSetState(s){if(_ttsPracCb){try{_ttsPracCb(s);}catch(e){ /* a failing practice-mode callback must not stop speech */ }}}
 /** Stops Practice listening immediately (cancels speech and any pending gap timer). */
 function ttsPracticeStop(){
   _ttsPracSession++;
