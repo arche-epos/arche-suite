@@ -14,11 +14,11 @@ import {
   toast, toastSuccess,
   migrateStudy, todayStr, logError, trackEvent,
   stripAiResultsForBackup, carryAiResults, makeSafetyCopy
-} from './utils.js?v=4.73.1';
+} from './utils.js?v=4.73.2';
 
-import { persist, reportStorageSnapshot } from './storage.js?v=4.73.1';
-import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.1';
-import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.1';
+import { persist, reportStorageSnapshot } from './storage.js?v=4.73.2';
+import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.2';
+import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.2';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // Tags-module state and UI functions live in ui.js / tags section.
@@ -136,6 +136,7 @@ function reconcileResourceBytes(winner,other){
   winner.resources=winnerResources;
   return winner;
 }
+/** Merges the local and remote study lists by id. A study only on one side is kept; when both have it, the newer `updatedAt` (or `date`) wins, but local photo bytes and AI results always survive a remote win. Skips studies deleted this session and Study Tour demo studies. Returns the merged list, newest first. */
 function mergeStudies(local,remote){
   var merged={};
   local.forEach(function(s){merged[s.id]=s;}); // Seed map with all local studies

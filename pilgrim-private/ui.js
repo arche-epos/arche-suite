@@ -30,29 +30,29 @@ import {
   parseVerseChunks,
   // Section 29 — changelog
   CHANGELOG
-} from './utils.js?v=4.73.1';
-import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.1';
+} from './utils.js?v=4.73.2';
+import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.2';
 
 import {
   wireCallbacks, loadStudies, persist, openStudy, saveStudy, autoSave,
   deleteStudy, showDeleteModal, showDeleteById, duplicateStudy, syncFromInputs, computeStorageUsage, notifyStorageFull
-} from './storage.js?v=4.73.1';
+} from './storage.js?v=4.73.2';
 
 import {
   mediaExportTranscripts, mediaImportTranscripts, mediaClearAll, trRefresh, openConfirm, mediaHasTranscript, mediaHasRecording
-} from './media.js?v=4.73.1';
+} from './media.js?v=4.73.2';
 
 import {
   ttsToggleAI, ttsToggleField, ttsToggleScr, ttsToggleRead, ttsPlayReadFrom,
   loadTTSSett, initTTSVoices, ttsRestart, setTTSVoice,
   setTTSRate, adjustTTSRate, updateTTSRateUI, ttsTestVoice, saveTTSSett, ttsPause,
   _ttsSource, _ttsIdx, _ttsActive
-} from './tts.js?v=4.73.1';
+} from './tts.js?v=4.73.2';
 
 import {
   syncToGist, syncFromGist, syncFromGistForce, confirmForcePull,
   gistSetStatus, markDeleted, gistFilename, updateGistStatusDot
-} from './sync.js?v=4.73.1';
+} from './sync.js?v=4.73.2';
 
 import {
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText,
@@ -74,13 +74,13 @@ import {
   resEditTitle, confirmRenameRes, renderResources, renderFieldTiles, resInsertText,
   aiActiveTab, aiPanelResults, buildWordStudyExportRows,
   wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount
-} from './studyTools.js?v=4.73.1';
+} from './studyTools.js?v=4.73.2';
 
 import {
   memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList, memExportStore, memHasData, memMergeRemote
-} from './memory.js?v=4.73.1';
-import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.1';
-import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.1';
+} from './memory.js?v=4.73.2';
+import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.2';
+import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.2';
 
 // ── Module-local state (only used within ui.js) ─────────────────────────────
 // These were global vars in the monolith; narrowed to module scope here since
@@ -3088,6 +3088,7 @@ function renderStorageMeter(){
   var sr=document.getElementById('safety-copy-row');
   if(sr){var si=safetyCopyInfo();sr.innerHTML=si?'<button class="btn btn-ghost btn-full" style="margin-bottom:10px" onclick="undoSafetyCopy()">&#8630; Undo "'+escHtml(si.label||'last change')+'" \u2014 safety copy from '+escHtml(new Date(si.t).toLocaleString())+'</button>':'';}
 }
+/** Builds the backup JSON (studies without AI results, tags, deleted tags, streak, plus transcripts, memory verses and reading-plan progress when present) and shares it as a file, or downloads it where sharing is not available. */
 async function exportData(){
   var streak=JSON.parse(localStorage.getItem(SK_STREAK)||'{"lastDay":"","streak":0}');
   var payload={studies:stripAiResultsForBackup(studies),tags:TAGS,deletedTags:DELETED_TAGS,streak:streak}; // AI results are not included in backups (v4.49.2)
@@ -3140,7 +3141,8 @@ function checkOnboarding(){
   // Three-gate: no prior flag AND no studies AND no incoming shared link
   if(!localStorage.getItem(SK_OB)&&studies.length===0&&!window.location.hash.startsWith('#study=')){
     obStep=0;renderObStep();
-    document.getElementById('ob-overlay').classList.add('on');
+    var _obOv=document.getElementById('ob-overlay'); // null-guarded: a boot-time reload can tear the page down while this runs (v4.73.2)
+    if(_obOv)_obOv.classList.add('on');
   }
 }
 /**
@@ -3150,8 +3152,9 @@ function checkOnboarding(){
 function renderObStep(){
   // Toggle each step panel and its dot indicator; only the current step gets 'on'
   for(var i=0;i<3;i++){
-    document.getElementById('ob-step-'+i).classList.toggle('on',i===obStep);
-    document.getElementById('ob-dot-'+i).classList.toggle('on',i===obStep);
+    var stepEl=document.getElementById('ob-step-'+i),dotEl=document.getElementById('ob-dot-'+i);
+    if(stepEl)stepEl.classList.toggle('on',i===obStep); // null-guarded (v4.73.2): during a boot-time reload the old page's DOM can already be gone
+    if(dotEl)dotEl.classList.toggle('on',i===obStep);
   }
   var btn=document.getElementById('ob-next-btn');
   if(btn)btn.textContent=obStep===2?'Get Started':'Next';
@@ -3720,8 +3723,8 @@ async function runQuickTest(service){
   // Dispatch table: maps service key → label + async test function
   var serviceMap={
     groq:{label:'AI Study Tools',fn:async function(){var r=await fetch(WORKER_URL+'/groq',{method:'POST',headers:{'Content-Type':'application/json','X-Tester-Id':ACTIVE_USER||'unknown','X-Tool-Name':'diag_ping'},body:JSON.stringify({model:'openai/gpt-oss-120b',max_tokens:5,messages:[{role:'user',content:'ping'}]})});return{pass:r.ok,detail:r.ok?'AI Study Tools responded normally':'HTTP '+r.status};}},
-    // TODO: OCR test currently points to /groq (placeholder); should target its own endpoint
-    ocr:{label:'Text Extraction',fn:async function(){var r=await fetch(WORKER_URL+'/groq',{method:'POST',headers:{'Content-Type':'application/json','X-Tester-Id':ACTIVE_USER||'unknown','X-Tool-Name':'diag_ping'},body:JSON.stringify({model:'openai/gpt-oss-120b',max_tokens:5,messages:[{role:'user',content:'ping'}]})});return{pass:r.ok,detail:r.ok?'Text extraction endpoint responded normally':'HTTP '+r.status};}},
+    // OCR: pings its own /gemini-ocr endpoint with an empty body (no image sent, no OCR run). A 400-type reply still proves the endpoint is up; only 404 or 5xx counts as a failure.
+    ocr:{label:'Text Extraction',fn:async function(){var r=await fetch(WORKER_URL+'/gemini-ocr',{method:'POST',headers:{'Content-Type':'application/json','X-Tester-Id':ACTIVE_USER||'unknown','X-Tool-Name':'diag_ping'},body:'{}'});var up=r.status!==404&&r.status<500;return{pass:up,detail:up?'Text extraction endpoint reachable (HTTP '+r.status+')':'HTTP '+r.status};}},
     sync:{label:'Study Sync',fn:async function(){var r=await fetch(WORKER_URL+'/gist?cb='+Date.now()+'&ping=1');return{pass:r.ok||r.status===404||r.status===401,detail:'HTTP '+r.status+(r.ok?' — Sync reachable':'')};}},
     esv:{label:'ESV Bible API',fn:async function(){var r=await fetch(WORKER_URL+'/esv?q=John+1:1&include-headings=false&include-footnotes=false&include-verse-numbers=false');return{pass:r.ok,detail:r.ok?'ESV API responded normally':'HTTP '+r.status};}}
   };
@@ -3795,6 +3798,7 @@ function startDiagCooldown(btn){
   tick();
   _diagCooldownTimer=setInterval(tick,1000);
 }
+/** Runs the connectivity diagnostics (server, AI tools, ESV, backup/restore checks and more) with a cooldown between runs, then reports the results and sends a summary to the diagnostic log. */
 async function runDiagnostics(){
   if(Date.now()<_diagCooldownUntil){
     var waitSec=Math.ceil((_diagCooldownUntil-Date.now())/1000);

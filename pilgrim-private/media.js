@@ -13,7 +13,7 @@
 
 import {
   ACTIVE_USER, cur, toast, toastSuccess, escHtml, logError, closeOverlay
-} from './utils.js?v=4.73.1';
+} from './utils.js?v=4.73.2';
 
 var DB_VERSION = 1;
 var STORES = ['transcripts', 'recordings', 'meta'];
@@ -37,6 +37,7 @@ var _searchT = null;
 
 function dbName() { return 'pilgrimMedia_' + ACTIVE_USER; }
 
+/** Opens (or reuses) this user's IndexedDB for transcripts and recordings. If the active user changed, closes the old one and clears the cached meta first. Resolves with the database. */
 function openDB() {
   var name = dbName();
   if (_db && _dbName === name) return Promise.resolve(_db);
@@ -89,6 +90,7 @@ export function mediaInit() {
   }).then(function () { trRefresh(); }).catch(function (e) { logError('Media Init', e); });
 }
 
+/** Asks the browser to keep this site's storage persistent so transcripts and recordings are not evicted. Fire-and-forget; failures are ignored. */
 function requestPersist() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
 }
@@ -114,13 +116,16 @@ export function mediaHasTranscript(studyId) {
   return !!(_meta[studyId] && _meta[studyId].hasTranscript);
 }
 
+/** Writes a study's meta row inside transaction `t`, or deletes it when the study has neither transcript nor recording left. Keeps the in-memory `_meta` cache in step. */
 function putMetaTx(t, studyId, m) {
   if (!m.hasTranscript && !m.hasRecording) { delete _meta[studyId]; return t.objectStore('meta').delete(studyId); }
   _meta[studyId] = m; return t.objectStore('meta').put(m, studyId);
 }
 
+/** Returns an empty meta record: no transcript, no recording, position 0. */
 function blankMeta() { return { hasTranscript: false, hasRecording: false, recordingPosition: 0, recordingName: '' }; }
 
+/** Stores a transcript record for a study and flags it in meta, in one transaction. */
 function saveTranscript(studyId, rec) {
   var m = Object.assign(blankMeta(), _meta[studyId] || {}, { hasTranscript: true });
   return run(['transcripts', 'meta'], 'readwrite', function (t) {
@@ -129,10 +134,12 @@ function saveTranscript(studyId, rec) {
   });
 }
 
+/** Reads a study's transcript record. Resolves undefined when there is none. */
 function getTranscript(studyId) {
   return run('transcripts', 'readonly', function (t) { return t.objectStore('transcripts').get(studyId); });
 }
 
+/** Removes a study's transcript and updates its meta row (the row goes away if no recording remains). */
 function deleteTranscript(studyId) {
   var m = Object.assign(blankMeta(), _meta[studyId] || {}, { hasTranscript: false });
   return run(['transcripts', 'meta'], 'readwrite', function (t) {
@@ -324,6 +331,7 @@ function pdfPageParas(page) {
   });
 }
 
+/** Extracts the text of a PDF file with pdf.js, one page at a time. */
 function parsePdf(file) {
   return Promise.all([loadPdfJs(), readAs(file, 'buffer')]).then(function (r) {
     return r[0].getDocument({ data: r[1] }).promise;
@@ -412,6 +420,7 @@ export function trHandleFile(input) {
   });
 }
 
+/** Saves a parsed transcript after checking there is room (size estimated from the text and cue count). Shows a toast and saves nothing if storage is short; asks for persistent storage first. */
 function commitTranscript(studyId, rec) {
   var need = rec.text.length * 2 + rec.cues.length * 80;
   return hasRoom(need).then(function (ok) {

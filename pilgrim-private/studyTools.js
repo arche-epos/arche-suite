@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.73.1';
+} from './utils.js?v=4.73.2';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.1';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.1';
-import { openConfirm } from './media.js?v=4.73.1';
-import { syncToGist } from './sync.js?v=4.73.1';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.1';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.1';
-import { decodeMorph } from './morph.js?v=4.73.1';
-import { hebrewVerses } from './versemap.js?v=4.73.1';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.1';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.2';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.2';
+import { openConfirm } from './media.js?v=4.73.2';
+import { syncToGist } from './sync.js?v=4.73.2';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.2';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.2';
+import { decodeMorph } from './morph.js?v=4.73.2';
+import { hebrewVerses } from './versemap.js?v=4.73.2';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.2';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -1527,7 +1527,7 @@ async function runTool(tool){
     if(!btn.querySelector('.rdot')){var d=document.createElement('div');d.className='rdot';btn.appendChild(d);}
   }catch(e){
     logError('AI Study Tool: '+tool,e);
-    document.getElementById('aipanel-content').innerHTML='<p style="color:var(--crimsonbright);font-size:14px;margin-bottom:8px">'+groqErrMsg(e.message)+'</p>';
+    document.getElementById('aipanel-content').innerHTML='<p style="color:var(--crimsonbright);font-size:14px;margin-bottom:8px">'+escHtml(groqErrMsg(e.message))+'</p>';
     btn.classList.remove('busy');
   }
 }
@@ -2493,7 +2493,7 @@ async function runLexiconLookup(){
     await _lexShowNamePron(res,namePron);
   }catch(e){
     logError('Lexicon Classify',e);
-    res.innerHTML='<p style="color:var(--crimsonbright);font-size:13px;">'+groqErrMsg(e.message)+'</p>';
+    res.innerHTML='<p style="color:var(--crimsonbright);font-size:13px;">'+escHtml(groqErrMsg(e.message))+'</p>';
     btn.disabled=false;btn.textContent='Look up';
   }
 }
@@ -2818,7 +2818,7 @@ async function _lexFullLookup(query,btn,res,bar,found,typed){
     lexOccShow(0);
   }catch(e){
     logError('Lexicon Lookup',e);
-    res.innerHTML='<p style="color:var(--crimsonbright);font-size:13px;">'+groqErrMsg(e.message)+'</p>';
+    res.innerHTML='<p style="color:var(--crimsonbright);font-size:13px;">'+escHtml(groqErrMsg(e.message))+'</p>';
     bar.style.display='none';
   }finally{btn.disabled=false;btn.textContent='Look up';}
 }

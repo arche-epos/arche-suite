@@ -8,14 +8,14 @@
 // safety copy (utils.js) and removed by Clear All through the existing per-user suffix rule.
 // Imports only utils.js + core + data so sync.js / ui.js can import this module without a dependency cycle.
 
-import { SK_READPLAN, online, escHtml, toast, logError } from './utils.js?v=4.73.1';
+import { SK_READPLAN, online, escHtml, toast, logError } from './utils.js?v=4.73.2';
 import {
   RP_PLAN_ID, rpEmptyStore, rpEmptyPlanState, rpNormalizeStore, rpStoreHasData, rpMerge,
   rpSetChecked, rpRestore, rpProgress, rpBookmark, rpGaps,
   rpIsEnrolled, rpSetEnrolled, rpHasProgress, rpEnrolledIds, rpReadStreak,
   rpItemPassages, rpContinuePos, rpGroupStartPos, rpStep
-} from './readingplan-core.js?v=4.73.1';
-import { rpBuildPlan, RP_PLAN_LIST } from './readingplan-data.js?v=4.73.1';
+} from './readingplan-core.js?v=4.73.2';
+import { rpBuildPlan, RP_PLAN_LIST } from './readingplan-data.js?v=4.73.2';
 
 // ── Sync trigger (wired by app.js so this module never imports sync.js) ─────
 var _rpSyncFn = null;
@@ -233,6 +233,7 @@ function _rpBodyClick(ev) {
   }
 }
 
+/** Checks or unchecks one item (by id) of the open plan and saves the change. */
 function _rpToggleItem(id) {
   var pid = _ui.planId, plan = _getPlan(pid);
   if (plan.index[id] === undefined) return;
@@ -344,6 +345,7 @@ function _rpAboutHtml(checked, about) {
     '</div>';
 }
 
+/** Redraws the open plan screen: title, progress, bookmark and the grouped item list. */
 function _rpRender() {
   var body = document.getElementById('rp-body');
   if (!body) return;
@@ -435,6 +437,7 @@ function _autoCheck(planId, item) {
   rpRenderCard();
   return { prev: prev };
 }
+/** Reverses an automatic check by restoring the item's previous state, then saves and refreshes the plan screen, card and progress bar. */
 function _undoCheck(planId, id, prev) {
   var s2 = rpLoad(), p2 = _planState(s2, planId);
   rpRestore(p2, id, prev, Date.now());
@@ -443,6 +446,7 @@ function _undoCheck(planId, id, prev) {
   rpRenderCard();
   _renderBar();
 }
+/** Automatically checks an item and, if that changed anything, shows a toast with an Undo button. Returns true when something was checked. */
 function _checkWithUndo(planId, item, msg) {
   var r = _autoCheck(planId, item);
   if (r) _rpShowUndo(msg, function() { _undoCheck(planId, item.id, r.prev); });

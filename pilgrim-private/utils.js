@@ -247,7 +247,11 @@ function todayStr(){return localDateStr(new Date());}
  * Toggles the offline badge visibility based on the global `online` flag.
  * Badge is shown when offline, hidden when online.
  */
-function updateOffline(){online=navigator.onLine;document.getElementById('offbadge').classList.toggle('show',!online);}
+/**
+ * Syncs the module-level `online` flag with the browser and shows/hides the Offline badge.
+ * Null-guarded: the badge may not exist yet (or any more) when a boot/reload race fires this.
+ */
+function updateOffline(){online=navigator.onLine;var b=document.getElementById('offbadge');if(b)b.classList.toggle('show',!online);}
 /**
  * Returns a numeric sort index for a Bible book reference string.
  * Matches the start of the ref against BIBLE_BOOKS in canonical order.
@@ -584,7 +588,17 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.73.1',date:'Dec 20, 2026',label:'Latest — untested',
+    version:'4.73.2',date:'Dec 21, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "fix: first-run onboarding no longer throws an error if the page is reloading while it starts (the cause of a rare test failure, found with a stack trace). The Offline badge update got the same safety check.",
+      "fix: error messages in the AI study tools and Look Up Word are now shown as plain text, so odd characters in a server error can't change the page.",
+      "fix: the Text Extraction check in Settings > Diagnostics now tests the text extraction service itself, not the AI study tools.",
+      "note: added explanatory comments to the backup, merge, diagnostics, transcript and reading plan code. No change to how anything works."
+    ]
+  },
+  {
+    version:'4.73.1',date:'Dec 20, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: the Bible name pronunciations now come with the Word study data download (Settings > Offline downloads), so the Pronounced card and speaker button in Look Up Word work with no internet. If you already downloaded Word study data you will see an update: tap it once (about 8.8 MB). Nothing else changes."
