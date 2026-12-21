@@ -178,7 +178,7 @@ test.describe('Pilgrim Private: offline downloads (qa-local, localhost only)', (
     expect(idErr).toContain('Invalid pack id');
   });
 
-  const CDN = /\/data\/strongs\//;
+  const CDN = /\/data\/(strongs|names)\//;
   const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
 
   test('Word study data downloads, then study data is answered from the phone with the CDN blocked', async ({ browser, baseURL }) => {
@@ -191,13 +191,15 @@ test.describe('Pilgrim Private: offline downloads (qa-local, localhost only)', (
     await btn.click();
     await expect(page.locator('#offline-list [data-pack="words-core"]')).toContainText('Delete');
     const packs = await page.evaluate(() => window.offlineListPacks().then(p => p.map(x => x.id + ':' + x.count)));
-    expect(packs).toEqual(['words-core:8']);
+    expect(packs).toEqual(['words-core:9']);
 
     await page.unroute(CDN);                 // the CDN is blocked again (all non-local network is aborted)
     await page.reload();                     // fresh page: the in-memory cache is empty, so only the pack can answer
     await ready(page);
     const gloss = await page.evaluate(() => window.fetchGroundData('strongs/gloss-index.json').then(x => ({ ok: true, x }), e => ({ ok: false, x: String(e.message) })));
     expect(gloss).toEqual({ ok: true, x: { fake: 'gloss-index.json' } });
+    const namesOff = await page.evaluate(() => window.fetchGroundData('names/names-pron.json').then(x => ({ ok: true, x }), e => ({ ok: false, x: String(e.message) })));   // v4.73.1: Bible name pronunciations ride in this pack
+    expect(namesOff).toEqual({ ok: true, x: { fake: 'names-pron.json' } });
     const heb = await page.evaluate(() => window.fetchGroundData('strongs/hebrew.json'));
     expect(heb).toEqual({ fake: 'hebrew.json' });
     const notInPack = await page.evaluate(() => window.fetchGroundData('strongs/occurrences.json').then(() => 'loaded', () => 'failed'));

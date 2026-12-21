@@ -584,7 +584,14 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.73.0',date:'Dec 20, 2026',label:'Latest — untested',
+    version:'4.73.1',date:'Dec 20, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: the Bible name pronunciations now come with the Word study data download (Settings > Offline downloads), so the Pronounced card and speaker button in Look Up Word work with no internet. If you already downloaded Word study data you will see an update: tap it once (about 8.8 MB). Nothing else changes."
+    ]
+  },
+  {
+    version:'4.73.0',date:'Dec 20, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Look Up Word now shows how to say Bible names and places. Type a name like Melchizedek, Nebuchadnezzar or Zerubbabel and a Pronounced card appears at the top of the result, with the stressed syllable in capitals (mel-KIZ-ze-dek) and a speaker button that says it with your phone's voice. About 2,880 names are covered. Any name the old scanned dictionary could not be read clearly for is left out, never guessed.",
