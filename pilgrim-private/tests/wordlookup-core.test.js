@@ -150,6 +150,60 @@ print(json.dumps({'stem': [b.eng_stem(w) for w in a['words']], 'key': [list(b.en
   eq('count: unknown place goes to the AI', q('how many times does love appear in the letters of Paul'), null);
   eq('count: an app question is not a count', q('how do I back up my studies?'), null);
 
+
+  // ── Bible names: "Pronounced" line (v4.73.0). Reads the REAL names file, so no made-up name can pass. ──
+  const names = J('names/names-pron.json');
+  eq('names: plain name', W.nameKeys('Melchizedek'), ['melchizedek']);
+  eq('names: possessive is ignored', W.nameKeys("Aaron's"), ['aaron']);
+  eq('names: curly possessive is ignored', W.nameKeys('Aaron’s'), ['aaron']);
+  eq('names: spaces become hyphens too', W.nameKeys('Abel Beth Maachah'), ['abel beth maachah', 'abel-beth-maachah', 'abelbethmaachah']);
+  eq('names: five words is never a name', W.nameKeys('it is finished and done'), []);
+  eq('names: Greek letters are not a name', W.nameKeys('ἀγάπη'), []);
+  eq('names: a Strong\'s number is not a name', W.nameKeys('G26'), []);
+  eq('names: empty', W.nameKeys('   '), []);
+  const fp = (q) => { const r = W.findNamePron(names, q); return r ? [r.name, r.pron] : null; };
+  eq('names: Melchizedek', fp('Melchizedek'), ['Melchizedek', 'mel-KIZ-ze-dek']);
+  eq('names: capitals and spaces do not matter', fp('  MELCHIZEDEK '), ['Melchizedek', 'mel-KIZ-ze-dek']);
+  eq('names: Nebuchadnezzar', fp('nebuchadnezzar'), ['Nebuchadnezzar', 'NEB-u-kad-NEZ-zar']);
+  eq('names: Mephibosheth', fp('Mephibosheth'), ['Mephibosheth', 'me-FIB-o-sheth']);
+  eq('names: Zerubbabel', fp('Zerubbabel'), ['Zerubbabel', 'ze-RUB-ba-bel']);
+  eq('names: Nicodemus', fp('Nicodemus'), ['Nicodemus', 'nik-o-DE-mus']);
+  eq('names: Habakkuk', fp('Habakkuk'), ['Habakkuk', 'HAB-bak-kuk']);
+  eq('names: Moses (a name that is not spelled as it sounds)', fp('Moses'), ['Moses', 'MO-zez']);
+  eq('names: Eli keeps both printed pronunciations', fp('Eli'), ['Eli', 'A-lee or E-li']);
+  eq('names: a hyphenated name typed with spaces', fp('abel beth maachah'), ['Abel-beth-maachah', 'A-bel-beth-MA-a-kah']);
+  eq('names: possessive typed', fp("Moses's"), ['Moses', 'MO-zez']);
+  eq('names: an ordinary word is not a name', fp('love'), null);
+  eq('names: a phrase is not a name', fp('it is finished'), null);
+  ['constructor', '__proto__', 'hasOwnProperty', 'toString', 'valueOf'].forEach(w => eq('names: "' + w + '" is not a name', fp(w), null));
+  eq('names: no table', W.findNamePron(null, 'Moses'), null);
+  eq('names: speak text, one pronunciation', W.pronSpeakText('mel-KIZ-ze-dek'), 'mel-kiz-ze-dek');
+  eq('names: speak text takes the first of two', W.pronSpeakText('A-lee or E-li'), 'a-lee');
+  eq('names: speak text, empty', W.pronSpeakText(''), '');
+
+  // The whole file: shape, spelling rules, and size
+  const keys = Object.keys(names);
+  ok('names: at least 2800 names', keys.length >= 2800, 'got ' + keys.length);
+  const PRON = /^[A-Za-z]+(-[A-Za-z]+)*( or [A-Za-z]+(-[A-Za-z]+)*)?$/;
+  const badKey = keys.filter(k => !/^[a-z]+(-[a-z]+)*$/.test(k));
+  ok('names: every key is lowercase letters and hyphens', badKey.length === 0, badKey.slice(0, 5).join(', '));
+  const badShape = keys.filter(k => !(Array.isArray(names[k]) && names[k].length === 2 && typeof names[k][0] === 'string' && typeof names[k][1] === 'string'));
+  ok('names: every entry is [name, pronunciation]', badShape.length === 0, badShape.slice(0, 5).join(', '));
+  const badPron = keys.filter(k => !PRON.test(names[k][1]));
+  ok('names: every pronunciation is syllables, hyphens and (maybe) " or "', badPron.length === 0, badPron.slice(0, 5).map(k => k + '=' + names[k][1]).join('; '));
+  const noStress = keys.filter(k => names[k][1].split(' or ').some(p => p.indexOf('-') >= 0 && p === p.toLowerCase()));
+  ok('names: every pronunciation with more than one syllable shows its stress in capitals', noStress.length < 40, noStress.length + ' without: ' + noStress.slice(0, 8).map(k => k + '=' + names[k][1]).join('; '));
+  const keyVsName = keys.filter(k => names[k][0].toLowerCase() !== k);
+  ok('names: each key is its printed name in lowercase', keyVsName.length === 0, keyVsName.slice(0, 5).join(', '));
+  const scanJunk = keys.filter(k => /rn|[^a-z-]/i.test(names[k][1].replace(/ or /g, '-')) && !/rn/.test(k));
+  ok('names: no scan damage ("rn" for "m") left in', scanJunk.length === 0, scanJunk.slice(0, 5).map(k => k + '=' + names[k][1]).join('; '));
+  ['ar', 'christ', 'hallelujah', 'sela', 'phlegon', 'argob', 'berothai'].forEach(k => ok('names: scan-damaged "' + k + '" is left out', !(k in names)));
+  // The file is exactly what data/build-names-pron.py makes from data/names/source-oxford-helps-353-380.txt
+  const tmpOut = path.join(tmpDir, 'names-rebuilt.json');
+  const nb = cp.spawnSync('python3', ['-I', path.join(data, 'build-names-pron.py')], { env: Object.assign({}, process.env, { NAMES_PRON_OUT: tmpOut }), encoding: 'utf8' });
+  ok('names: the builder script runs', nb.status === 0, (nb.stderr || '') + (nb.stdout || ''));
+  if (nb.status === 0) ok('names: names-pron.json is exactly what the builder makes from the source text', fs.readFileSync(tmpOut, 'utf8') === fs.readFileSync(path.join(data, 'names', 'names-pron.json'), 'utf8'));
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

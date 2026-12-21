@@ -299,3 +299,51 @@ export function parseCountQuestion(text, books) {
   if (!word || !scope || word.split(' ').length > 4) return null;
   return { word: word, scope: scope };
 }
+
+// ── Bible names: "Pronounced" line (v4.73.0) ─────────────────────────────
+
+/**
+ * The spellings under which a typed name may be filed in names/names-pron.json (lowercase keys, hyphens as printed in
+ * the Oxford dictionary): as typed, spaces joined with hyphens ("abel beth maachah"), spaces dropped, hyphens dropped.
+ * A trailing possessive ("Aaron's") is ignored. More than four words is never a name.
+ * @param {string} query
+ * @returns {string[]} candidate keys, most likely first, no duplicates (empty for anything that is not a short Latin phrase)
+ */
+export function nameKeys(query) {
+  var raw = String(query == null ? '' : query);
+  if (/[0-9]/.test(raw)) return [];   // a Strong's number (G26) or anything with digits is never a name
+  var s = raw.toLowerCase().replace(/[’‘`´]/g, "'").replace(/'s\b/g, '')
+    .replace(/[^a-z\- ]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '');
+  if (!s || s.split(' ').length > 4) return [];
+  var out = [s, s.replace(/ /g, '-'), s.replace(/ /g, ''), s.replace(/[- ]/g, '')];
+  return out.filter(function (k, i) { return k && out.indexOf(k) === i; });
+}
+
+/**
+ * Looks a typed name up in the names table. Only real entries are ever returned (hasOwnProperty, so "constructor" or
+ * "__proto__" are not names).
+ * @param {Object<string,Array<string>>} table - {key: [name as printed, pronunciation]} from names/names-pron.json.
+ * @param {string} query
+ * @returns {?{name:string, pron:string}}
+ */
+export function findNamePron(table, query) {
+  if (!table || typeof table !== 'object') return null;
+  var keys = nameKeys(query);
+  for (var i = 0; i < keys.length; i++) {
+    if (Object.prototype.hasOwnProperty.call(table, keys[i])) {
+      var e = table[keys[i]];
+      if (e && e.length >= 2 && e[0] && e[1]) return { name: String(e[0]), pron: String(e[1]) };
+    }
+  }
+  return null;
+}
+
+/**
+ * What the speaker button says: the first pronunciation, in lowercase, syllables joined by hyphens. The stress capitals
+ * are for the eye only; a voice engine would not hear them.
+ * @param {string} pron - e.g. "A-lee or E-li" or "mel-KIZ-ze-dek"
+ * @returns {string} e.g. "a-lee", "mel-kiz-ze-dek"
+ */
+export function pronSpeakText(pron) {
+  return String(pron == null ? '' : pron).split(' or ')[0].toLowerCase().replace(/[^a-z\-]/g, '').replace(/^-+|-+$/g, '');
+}

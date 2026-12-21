@@ -584,7 +584,15 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.72.1',date:'Dec 2, 2026',label:'Latest — untested',
+    version:'4.73.0',date:'Dec 20, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "new: Look Up Word now shows how to say Bible names and places. Type a name like Melchizedek, Nebuchadnezzar or Zerubbabel and a Pronounced card appears at the top of the result, with the stressed syllable in capitals (mel-KIZ-ze-dek) and a speaker button that says it with your phone's voice. About 2,880 names are covered. Any name the old scanned dictionary could not be read clearly for is left out, never guessed.",
+      "note: the pronunciations are copied from a public-domain Oxford dictionary (credited in Settings > About), not written by the AI. They need an internet connection for now; they are not in the offline download yet. Your studies, saved words, sync and backups do not change. Cache-buster bumped to 4.73.0."
+    ]
+  },
+  {
+    version:'4.72.1',date:'Dec 2, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "new: Pilgrim Guide's word pick list has a \"Show more\" button. It starts with 8 words and each tap adds 15. After you reopen the app the list starts at 8 again.",

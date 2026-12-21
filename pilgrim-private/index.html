@@ -691,6 +691,11 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
 .lex-word{font-family:var(--font-display);font-size:calc(34px * var(--content-scale));color:var(--txt1);line-height:1.15;margin-bottom:4px;}
 .lex-translit{font-family:var(--font-body);font-size:calc(15px * var(--content-scale));color:var(--gold);font-style:italic;margin-bottom:4px;}
 .lex-pronun{font-family:var(--font-body);font-size:calc(13px * var(--content-scale));color:var(--txt3);}
+.lex-name-pron{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--gold);border-radius:var(--r);padding:10px 14px;margin-bottom:9px;}
+.lex-name-txt{font-family:var(--font-body);font-size:calc(15px * var(--content-scale));color:var(--txt1);line-height:1.5;}
+.lex-name-lbl{font-size:calc(10px * var(--content-scale));font-weight:800;letter-spacing:.08em;color:var(--gold);text-transform:uppercase;}
+.lex-name-say{color:var(--gold);font-weight:600;}
+.lex-name-spk{flex-shrink:0;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--bg1);color:var(--txt1);font-size:18px;line-height:1;cursor:pointer;}
 .lex-meta{font-family:var(--font-body);font-size:calc(12px * var(--content-scale));color:var(--txt3);margin-top:6px;line-height:1.7;}
 .lex-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:8px;}
 .lex-sec-title{font-size:calc(10px * var(--content-scale));font-weight:800;letter-spacing:.08em;color:var(--gold);text-transform:uppercase;margin-bottom:8px;}
@@ -1355,6 +1360,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
         <p>Hebrew Old Testament English glosses: <a href="https://github.com/Clear-Bible/macula-hebrew" target="_blank" rel="noopener">MACULA Hebrew Linguistic Datasets</a>, &copy; Clear-Bible, Inc. Licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Matched to the Open Scriptures words by script; words that could not be matched safely show a dash.</p>
         <p>Strong&#8217;s Hebrew &amp; Greek Dictionaries: <a href="https://github.com/openscriptures/strongs" target="_blank" rel="noopener">Open Scriptures (openscriptures/strongs)</a>. The Strong&#8217;s text is public domain; the Open Scriptures tagging is licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.</p>
         <p>Cross-references: <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener">OpenBible.info Cross-References</a> (vote-weighted Treasury of Scripture Knowledge). Licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a>.</p>
+        <p>Bible name and place pronunciations: the &ldquo;Dictionary of Scripture Proper Names&rdquo; in <a href="https://www.ccel.org/ccel/oxford/helps.liv.html" target="_blank" rel="noopener">Helps to the Study of the Bible</a> (Oxford University Press), from the Christian Classics Ethereal Library. Public domain. The stressed syllable is shown in capitals.</p>
       </div>
     </div>
     <div class="divider"></div>
@@ -1951,7 +1957,7 @@ html[data-theme="light"] .bt-c0{--ilc:#8a6a1f}html[data-theme="light"] .bt-c1{--
   </button>
 </div>
 
-<script type="module" src="app.js?v=4.72.1"></script>
+<script type="module" src="app.js?v=4.73.0"></script>
 <!-- RESOURCES MODAL -->
 <div class="overlay" id="resources-overlay" onclick="if(event.target===this)closeOverlay('resources-overlay')">
   <div class="modal" style="max-width:600px;max-height:82vh;overflow-y:auto;position:relative;" onclick="event.stopPropagation()">

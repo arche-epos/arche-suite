@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.72.1';
+} from './utils.js?v=4.73.0';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.72.1';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.72.1';
-import { openConfirm } from './media.js?v=4.72.1';
-import { syncToGist } from './sync.js?v=4.72.1';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.72.1';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop } from './tts.js?v=4.72.1';
-import { decodeMorph } from './morph.js?v=4.72.1';
-import { hebrewVerses } from './versemap.js?v=4.72.1';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion } from './wordlookup-core.js?v=4.72.1';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.0';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.0';
+import { openConfirm } from './media.js?v=4.73.0';
+import { syncToGist } from './sync.js?v=4.73.0';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.0';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.0';
+import { decodeMorph } from './morph.js?v=4.73.0';
+import { hebrewVerses } from './versemap.js?v=4.73.0';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.0';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -561,6 +561,8 @@ async function getOccurrenceCounts(sn,verses){
 async function getFormIndex(lang){return fetchGroundData('strongs/form-index-'+lang+'.json');}
 /** v4.70.0: English glosses printed in the text (stemmed, filler words dropped) -> Strong's numbers. */
 async function getPhraseIndex(){return fetchGroundData('strongs/phrase-index.json');}
+/** v4.73.0: Bible name and place pronunciations (Oxford 'Helps to the Study of the Bible', public domain) for the Look Up Word "Pronounced" line. */
+async function getNamesPron(){return fetchGroundData('names/names-pron.json');}
 var _translitMap=null;
 /** v4.70.0: Latin spelling -> Greek forms, built once from the Greek form index (no second data file). */
 async function getTranslitMap(){
@@ -2469,6 +2471,7 @@ async function runLexiconLookup(){
   if(/^[GH]\d+$/i.test(query)){await _lexFullLookup(query,btn,res,bar);return;}
   btn.disabled=true;btn.textContent='Checking…';
   res.innerHTML='<div style="display:flex;align-items:center;gap:10px;color:var(--txt3);padding:8px 0;"><div class="spin"></div>Checking word…</div>';
+  var namePron=_lexNamePronStart(query); // v4.73.0: starts loading now, shown after the result is on screen
   try{
     var kind=scriptOf(query);
     var cls;
@@ -2481,16 +2484,53 @@ async function runLexiconLookup(){
     if(!cls||!cls.length){
       res.innerHTML='<p style="color:var(--txt3);font-size:13px;">No direct match found for “'+escHtml(query)+'” in the Strong\'s dictionaries. Try an English word or short phrase, a Greek or Hebrew word, how a Greek word sounds (like <i>tetelestai</i>), or a Strong\'s number (e.g. G26 or H430).</p>';
       btn.disabled=false;btn.textContent='Look up';
+      await _lexShowNamePron(res,namePron);
       return;
     }
-    if(cls.length===1){await _lexFullLookup(cls[0].strongsNumber,btn,res,bar,cls[0].found,query);return;}
+    if(cls.length===1){await _lexFullLookup(cls[0].strongsNumber,btn,res,bar,cls[0].found,query);await _lexShowNamePron(res,namePron);return;}
     _lexRenderSensePicker(query,cls,res);
     btn.disabled=false;btn.textContent='Look up';
+    await _lexShowNamePron(res,namePron);
   }catch(e){
     logError('Lexicon Classify',e);
     res.innerHTML='<p style="color:var(--crimsonbright);font-size:13px;">'+groqErrMsg(e.message)+'</p>';
     btn.disabled=false;btn.textContent='Look up';
   }
+}
+
+/**
+ * v4.73.0 "Pronounced" line. When the word typed in Look Up Word is a Bible name or place, a small card at the top of the
+ * result shows how to say it (from names/names-pron.json: the Oxford "Dictionary of Scripture Proper Names", copied, never
+ * written by the AI) and a speaker button. Shown beside the normal result; if the names file cannot load, or the word is
+ * not a name, nothing changes. Only typed English-letter searches look here (not Strong's numbers, Greek or Hebrew).
+ * @param {string} query - the cleaned text from the Look Up Word box.
+ * @returns {Promise<?{name:string,pron:string}>} resolves to null for "no name" and for any failure (never rejects).
+ */
+function _lexNamePronStart(query){
+  if(scriptOf(query)!=='latin')return Promise.resolve(null);
+  return getNamesPron().then(function(t){return findNamePron(t,query);}).catch(function(){return null;});
+}
+/** Puts the "Pronounced" card at the top of the Look Up Word result. Safe to call more than once (it adds the card once). */
+async function _lexShowNamePron(res,namePron){
+  try{
+    var hit=await namePron;
+    if(!hit||!res||res.querySelector('.lex-name-pron'))return;
+    var say=pronSpeakText(hit.pron);
+    res.insertAdjacentHTML('afterbegin','<div class="lex-name-pron"><div class="lex-name-txt"><span class="lex-name-lbl">Pronounced</span> <b>'+escHtml(hit.name)+'</b>: <span class="lex-name-say">'+escHtml(hit.pron)+'</span></div>'+
+      (say?'<button type="button" class="lex-name-spk" aria-label="Hear '+escHtml(hit.name)+'">&#128266;</button>':'')+'</div>');
+    var b=res.querySelector('.lex-name-spk');
+    if(b)b.addEventListener('click',function(){_lexSpeakName(say);});
+  }catch(e){}
+}
+/** Speaks a name's pronunciation with the phone's own voice (the voice picked for reading, if one is set). Stops Listen first. */
+function _lexSpeakName(text){
+  if(!text)return;
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){toast('Text-to-speech not supported in this browser');return;}
+  try{ttsStop();}catch(e){}
+  var u=new SpeechSynthesisUtterance(text);
+  u.lang='en-US';u.rate=0.85;u.pitch=1;
+  var v=ttsGetVoice();if(v)u.voice=v;
+  window.speechSynthesis.speak(u);
 }
 
 /**

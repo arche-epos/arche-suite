@@ -48,6 +48,15 @@ data updates). See `spec-ai-tools-grounding-v1.md` for the tools that consume th
   (v4.70.0). Lets "it is finished", "finished" and "finishing" find real Strong's numbers. Built by
   `data/build-form-index.py`; the stem rule is repeated in `pilgrim-private/wordlookup-core.js`
   (`tests/wordlookup-core.test.js` checks the two agree).
+- `names/names-pron.json` — how to say Bible names and places (v4.73.0): `{"melchizedek":["Melchizedek","mel-KIZ-ze-dek"]}`,
+  key = lowercase name, value = [name as printed, pronunciation]. About 2,880 names. Where the dictionary prints two
+  pronunciations they are joined with " or ". Copied, never written by the AI: it is the "Dictionary of Scripture Proper
+  Names with their pronunciation and meanings" (pp. 353-380) in *Helps to the Study of the Bible* (Oxford University Press),
+  public domain, from the Christian Classics Ethereal Library (https://www.ccel.org/ccel/oxford/helps.liv.html). The only
+  change is mechanical: the syllable carrying the printed accent mark is put in capitals. Names whose scan text was damaged
+  or could not be checked are left out (about 115), so a name shows no pronunciation rather than a wrong one. Built by
+  `data/build-names-pron.py` from `names/source-oxford-helps-353-380.txt`; `tests/wordlookup-core.test.js` rebuilds it and
+  fails if the file is not byte-for-byte the builder's output. Used by the "Pronounced" card in Look Up Word.
 
 ## Verse map (not a data file here)
 
@@ -66,6 +75,7 @@ It lets Interlinear show the right Hebrew words for an English Old Testament ver
 | Open Scriptures Hebrew Bible (openscriptures/morphhb) | Public domain text (WLC) + CC BY morphology |
 | OpenBible.info Cross-References | CC BY |
 | Strong's Hebrew & Greek Dictionaries (openscriptures/strongs) | CC BY-SA (tagging) / Public Domain (Strong's text) |
+| Helps to the Study of the Bible, Dictionary of Scripture Proper Names (Oxford University Press, via CCEL) | Public domain |
 
 JSON does not support comment blocks, so this file is the attribution record for the data itself;
 the app's Settings > About screen carries the matching credit lines.
