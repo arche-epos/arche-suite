@@ -30,29 +30,29 @@ import {
   parseVerseChunks,
   // Section 29 — changelog
   CHANGELOG
-} from './utils.js?v=4.73.2';
-import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
+import { cleanupLegacyWorkers, setOfflineAppEnabled, getOfflineAppStatus, checkWorkerUpdate, applyUpdate, goFresh } from './shell.js?v=4.73.3';
 
 import {
   wireCallbacks, loadStudies, persist, openStudy, saveStudy, autoSave,
   deleteStudy, showDeleteModal, showDeleteById, duplicateStudy, syncFromInputs, computeStorageUsage, notifyStorageFull
-} from './storage.js?v=4.73.2';
+} from './storage.js?v=4.73.3';
 
 import {
   mediaExportTranscripts, mediaImportTranscripts, mediaClearAll, trRefresh, openConfirm, mediaHasTranscript, mediaHasRecording
-} from './media.js?v=4.73.2';
+} from './media.js?v=4.73.3';
 
 import {
   ttsToggleAI, ttsToggleField, ttsToggleScr, ttsToggleRead, ttsPlayReadFrom,
   loadTTSSett, initTTSVoices, ttsRestart, setTTSVoice,
   setTTSRate, adjustTTSRate, updateTTSRateUI, ttsTestVoice, saveTTSSett, ttsPause,
   _ttsSource, _ttsIdx, _ttsActive
-} from './tts.js?v=4.73.2';
+} from './tts.js?v=4.73.3';
 
 import {
   syncToGist, syncFromGist, syncFromGistForce, confirmForcePull,
   gistSetStatus, markDeleted, gistFilename, updateGistStatusDot
-} from './sync.js?v=4.73.2';
+} from './sync.js?v=4.73.3';
 
 import {
   fetchScr, getESV, getApiBible, getBollsBible, getBibleAPI, renderScrText,
@@ -74,13 +74,13 @@ import {
   resEditTitle, confirmRenameRes, renderResources, renderFieldTiles, resInsertText,
   aiActiveTab, aiPanelResults, buildWordStudyExportRows,
   wordCountParse, wordCountScope, wordCountSenses, wordCountFor, openLexiconForCount
-} from './studyTools.js?v=4.73.2';
+} from './studyTools.js?v=4.73.3';
 
 import {
   memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList, memExportStore, memHasData, memMergeRemote
-} from './memory.js?v=4.73.2';
-import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.2';
-import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.2';
+} from './memory.js?v=4.73.3';
+import { renderOfflineSection, offlineCanRead } from './offline.js?v=4.73.3';
+import { rpStatsSummary, rpExportStore, rpHasData, rpMergeRemote, rpRenderCard, rpWireRead, rpSessionActive, rpSessionRef, rpEndSession, rpOnPassageEnd } from './readingplan.js?v=4.73.3';
 
 // ── Module-local state (only used within ui.js) ─────────────────────────────
 // These were global vars in the monolith; narrowed to module scope here since
@@ -221,23 +221,28 @@ function initEditors(){
 // Library tab: FAB opens a small menu (New Study / Pilgrim Guide).
 // Every other tab: FAB launches Pilgrim Guide directly, no menu.
 var _currentScreen='library';
+/** Tap on the floating button: on the Library screen it opens the quick menu, anywhere else it opens Pilgrim Guide. */
 function fabTap(){
   if(_currentScreen==='library'){toggleFabMenu();}
   else{openPilgrimGuide();}
 }
+/** Opens the floating button's quick menu, or closes it if it is already open. */
 function toggleFabMenu(){
   var m=document.getElementById('fab-menu');
   if(!m)return;
   if(m.classList.contains('on')){closeFabMenu();}else{m.classList.add('on');}
 }
+/** Closes the floating button's quick menu. */
 function closeFabMenu(){
   var m=document.getElementById('fab-menu');
   if(m)m.classList.remove('on');
 }
+/** Quick menu action: closes the menu and starts a new study. */
 function fabMenuNewStudy(){
   closeFabMenu();
   newStudy();
 }
+/** Quick menu action: closes the menu and opens Pilgrim Guide. */
 function fabMenuPilgrimGuide(){
   closeFabMenu();
   openPilgrimGuide();
@@ -368,6 +373,7 @@ function _pgLoadChat(){
   }
 }
 
+/** Opens Pilgrim Guide: loads the saved chat, shows its messages and focuses the input. */
 function openPilgrimGuide(){
   _pgLoadChat();
   document.getElementById('pilgrim-guide-overlay').classList.add('on');
@@ -378,10 +384,12 @@ function openPilgrimGuide(){
   },150);
 }
 
+/** Closes the Pilgrim Guide overlay. */
 function closePilgrimGuide(){
   closeOverlay('pilgrim-guide-overlay');
 }
 
+/** Redraws the Pilgrim Guide chat: the intro text when empty, otherwise every message (including word-count and word-pick replies). */
 function _pgRenderMessages(){
   var el=document.getElementById('pg-messages');
   if(!el)return;
@@ -405,12 +413,15 @@ var PG_MAX_PICKS=8;   // words listed (and saved) at first
 var PG_MORE_PICKS=15; // v4.72.1: added by each Show more tap; never saved
 /** The saved words plus any revealed by Show more since the app was opened. */
 function _pgPicks(m){return m.picks.concat((m.extra||[]).slice(0,m.shown||0));}
+/** True for a well-formed Strong's number (G or H followed by digits). */
 function _pgValidSn(sn){return typeof sn==='string'&&/^[GH]\d+$/.test(sn);}
+/** True when a saved word-pick message has the shape the app expects (scope, picks list, Strong's numbers and words), so bad saved data is never drawn. */
 function _pgValidPick(m){
   var s=m.scope;
   return !!s&&typeof s.book==='string'&&typeof s.c1==='number'&&typeof s.c2==='number'&&Array.isArray(m.picks)
     &&m.picks.every(function(p){return p&&_pgValidSn(p.sn)&&typeof p.w==='string';});
 }
+/** Builds the HTML for one assistant message; for a word-pick message it adds a button for each candidate word. */
 function _pgRenderCountMsg(m,i){
   var h='<div class="pg-msg assistant">'+mdToHtml(m.content);
   if(m.type==='word-pick'){
@@ -427,11 +438,13 @@ function _pgRenderCountMsg(m,i){
   }
   return h+'</div>';
 }
+/** Describes a counting scope in words: the whole Bible, a book, or a chapter or chapter range. */
 function _pgScopeLabel(s){
   if(!s.book)return 'the whole Bible';
   if(!s.c1)return s.book;
   return s.book+(s.c1===s.c2?' '+s.c1:' '+s.c1+'–'+s.c2);
 }
+/** Formats a count as "N times, in M verses" with the right singular and plural. */
 function _pgTimes(n,verses){return n+' time'+(n===1?'':'s')+(n?', in '+verses+' verse'+(verses===1?'':'s'):'');}
 /** Builds the answer for one Strong's number. Never throws: a data failure gives an honest message and no number. */
 async function _pgCountMessage(sn,scope){
@@ -458,6 +471,7 @@ async function _pgCountMessage(sn,scope){
     return {role:'assistant',content:'I couldn’t load the word data, so I can’t give a count. Check your connection, or download **Word study data** in Settings > Offline Downloads, then ask again.'};
   }
 }
+/** Converts a word sense into the short {sn, w, t, d} record saved in a pick list. */
 function _pgPickOf(s){return {sn:s.strongsNumber,w:s.originalWord,t:s.transliteration,d:s.differentiator};}
 /** The answer, or a pick list, for a typed word. null when the word matches nothing. */
 async function _pgWordReply(word,scope){
@@ -472,6 +486,7 @@ async function _pgWordReply(word,scope){
   if(senses.length>picks.length)intro+=' ('+senses.length+' words match.)';
   return {role:'assistant',type:'word-pick',content:intro,word:word,scope:scope,picks:picks,total:senses.length};
 }
+/** Adds the user's question and the assistant's reply to the chat, saves the chat and redraws it. */
 function _pgAddTurn(text,reply){
   _pgMessages.push({role:'user',content:text,display:text});
   _pgMessages.push(reply);
@@ -496,6 +511,7 @@ async function _pgTryWordCount(text){
  * AI cannot swap in its own Greek or Hebrew word.
  */
 async function _pgReplyFromEnvelope(env){
+  // Lower-cases text and collapses whitespace so words can be compared loosely.
   var norm=function(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim();};
   var word=String(env.word||'').trim();
   var typed=_pgMessages.some(function(m){return m.role==='user'&&norm(m.display||m.content).indexOf(norm(word))>=0;});
@@ -510,6 +526,7 @@ async function _pgReplyFromEnvelope(env){
     return {role:'assistant',content:'I couldn’t load the word data, so I can’t give a count. Try again in a moment.'};
   }
 }
+/** Handles a tap on one candidate in a word-pick message: counts that word in the scope and adds the answer to the chat. */
 async function _pgPickWord(i,pi){
   var m=_pgMessages[i];
   if(_pgLoading||!m||m.type!=='word-pick'||!_pgPicks(m)[pi])return;
@@ -542,6 +559,7 @@ async function _pgMoreWords(i){
     toast('Could not load more words. Check your connection and try again.');
   }finally{_pgLoading=false;}
 }
+/** Closes Pilgrim Guide and opens Look Up Word on the counted word's results, for the same book. */
 function _pgOpenWordCount(i){
   var m=_pgMessages[i];
   if(!m||m.type!=='word-count')return;
@@ -595,6 +613,7 @@ function _pgParseRefRange(ref){
   var vEnd=m[4]?parseInt(m[4],10):(m[3]?vStart:9999);
   return {book:m[1].trim().toLowerCase(),chapter:parseInt(m[2],10),vStart:vStart,vEnd:vEnd};
 }
+/** True when two verse ranges are in the same book and chapter and share at least one verse. */
 function _pgRangesOverlap(a,b){
   if(!a||!b||a.book!==b.book||a.chapter!==b.chapter)return false;
   return a.vStart<=b.vEnd&&b.vStart<=a.vEnd;
@@ -950,6 +969,7 @@ function _deferBlur(){
     if(el&&el.blur)el.blur();
   },0);
 }
+/** Switches to a screen (tab) by id: blurs any editor, ends a reading-plan session when leaving Read, stops speech, saves the open study, then shows the screen and highlights its tab. The Study tab with no study open starts a new study instead. */
 function navTo(id){
   // Tabs are CSS show/hide, not real navigation, so a focused Quill editor
   // (or plain input) from the previous screen can stay logically focused
@@ -1935,6 +1955,7 @@ function openVerseModal(){var o=document.getElementById('verse-modal');if(o)o.cl
  * Closes the Joshua 1:8 verse modal.
  */
 function closeVerseModal(){var o=document.getElementById('verse-modal');if(o)o.classList.remove('on');}
+/** Shares the app link: the phone's share sheet if available, then the clipboard, then a manual copy box. */
 function shareApp(){
   // Three-tier fallback: native share API → clipboard write → manual copy modal
   var url=APP_SHARE_URL;
@@ -2817,6 +2838,7 @@ function highlightReadVerse(idx){
   document.querySelectorAll('#read-display .readverse-focus').forEach(function(e){e.classList.remove('readverse-focus');});
   el.classList.add('readverse-focus');
   var scrolled=false;
+  // Scrolls the element to the middle of the screen, once only.
   function doScroll(){
     if(scrolled)return;
     scrolled=true;
@@ -3078,6 +3100,7 @@ async function confirmExport(){
 function renderStorageMeter(){
   var el=document.getElementById('storage-meter');if(!el)return;
   var u=computeStorageUsage(),pct=Math.min(100,Math.round(u.total/u.limit*100));
+  // Converts bytes to megabytes with one decimal.
   var mb=function(n){return (n/1000000).toFixed(1);};
   var col=pct>=90?'var(--crimsonbright)':pct>=80?'var(--gold)':'var(--sagebright)';
   el.innerHTML='<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--txt2);margin-bottom:5px"><span>Device storage (approx.)</span><span>'+mb(u.total)+' of ~5 MB &middot; '+pct+'%</span></div>'
@@ -3648,6 +3671,7 @@ function updateFbTestUI(){
   if(box)box.textContent=_fbTest?'\u2713':'';
   if(row)row.setAttribute('aria-checked',_fbTest?'true':'false');
 }
+/** Turns the diagnostics-feedback setting on or off, saves it and updates the toggle. */
 function toggleDiagFeedback(){
   sett.diagFeedback=!sett.diagFeedback;
   localStorage.setItem(SK_SETT,JSON.stringify(sett));
@@ -3786,6 +3810,7 @@ var DIAG_COOLDOWN_SEC=30; // min gap between full diagnostic runs — Groq ping 
 function startDiagCooldown(btn){
   _diagCooldownUntil=Date.now()+DIAG_COOLDOWN_SEC*1000;
   if(_diagCooldownTimer)clearInterval(_diagCooldownTimer);
+  // Counts down the diagnostics cooldown each second and re-enables the Run button when it ends.
   function tick(){
     var remain=Math.ceil((_diagCooldownUntil-Date.now())/1000);
     if(remain<=0){
@@ -4340,6 +4365,7 @@ function ackAiLockdownNotice(){
   },350);
 }
 
+/** Startup gate: if a user is already cached on this device, activates them and boots the app; otherwise shows the PIN screen. */
 function initPinGate(){
   var cached=localStorage.getItem('bsn_active_user');
   if(cached){
@@ -4560,6 +4586,7 @@ function toggleOfflineApp(){
 // purpose so it always reports what is actually live, and Force refresh only
 // touches service workers and CacheStorage, then reloads via ?fresh=<timestamp>.
 var _aboutBusy=false;
+/** Sets the update-check status line in Settings > About (its style and message). */
 function _aboutSetStatus(kind,html){
   var el=document.getElementById('about-update-status');
   if(!el)return;
@@ -4584,6 +4611,7 @@ function _aboutGoFresh(){
     window.location.replace(u.toString());
   }catch(e){window.location.reload();}
 }
+/** Reloads the app on the newest version (wrapper for `_aboutGoFresh`). */
 function aboutReload(){_aboutGoFresh();}
 /**
  * "Check for updates" — fetches the live utils.js (no-store, cache-busted),

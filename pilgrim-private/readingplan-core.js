@@ -10,11 +10,15 @@
 var RP_STORE_VERSION = 1;
 var RP_PLAN_ID = 'storyflow';
 
+/** Returns a fresh, empty progress record for one plan: no checked items and the hide-Chronicles option off. */
 function rpEmptyPlanState() { return { items: {}, opts: { hideChron: { v: false, u: 0 } } }; }
+/** Returns a fresh, empty Reading Plans store (store version plus one empty plan state for the default plan). */
 function rpEmptyStore() { var p = {}; p[RP_PLAN_ID] = rpEmptyPlanState(); return { v: RP_STORE_VERSION, plans: p }; }
 
+/** True for a real, finite number (not NaN, Infinity or a numeric string). */
 function _isNum(n) { return typeof n === 'number' && isFinite(n); }
 
+/** Cleans one stored item record into the {r, d, u} shape (r = read flag, d = date read, u = last updated). Returns null when the record is unusable. */
 function _normItem(rec) {
   if (!rec || typeof rec !== 'object') return null;
   var u = _isNum(rec.u) ? rec.u : 0;
@@ -23,6 +27,7 @@ function _normItem(rec) {
   return null;
 }
 
+/** Cleans one plan's raw stored state, keeping only valid item records and options, and returns a complete plan state. */
 function _normPlanState(raw) {
   var out = rpEmptyPlanState();
   if (!raw || typeof raw !== 'object') return out;
@@ -64,6 +69,7 @@ function rpStoreHasData(store) {
   });
 }
 
+/** Merges two copies of one item record (local vs remote): the newer update stamp wins, and on a tie the checked copy wins. */
 function _mergeItem(a, b) {
   if (!a) return b;
   if (!b) return a;
@@ -110,6 +116,7 @@ function rpRestore(state, id, prev, now) {
   if (!prev) { state.items[id] = { r: 0, u: now }; return; }
   state.items[id] = prev.r === 1 ? { r: 1, d: prev.d, u: now } : { r: 0, u: now };
 }
+/** Sets the hide-Chronicles option for a plan, stamped with `now` so sync can tell which change is newest. */
 function rpSetHideChron(state, on, now) { state.opts.hideChron = { v: !!on, u: now }; }
 
 // ── Enrollment (v4.63.0): a plan is active only after the user taps Start. Stored as opts.enrolled = { v, u } ──
@@ -132,6 +139,7 @@ function rpHasProgress(state) { return !!state && Object.keys(state.items || {})
  */
 function rpReadStreak(store, now) {
   var s = rpNormalizeStore(store), days = {};
+  // Turns a timestamp into a sortable local day number (YYYYMMDD) so reading days can be counted.
   function key(ms) { var d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
   Object.keys(s.plans).forEach(function(pid) {
     var items = s.plans[pid].items || {};
@@ -152,6 +160,7 @@ function rpReadStreak(store, now) {
  */
 function rpEnrolledIds(store, order) {
   var s = rpNormalizeStore(store);
+  // Returns when a plan was enrolled (its update stamp), or 0, so plans can be listed in the order the user started them.
   function since(id) { var e = s.plans[id].opts.enrolled; return e && _isNum(e.u) ? e.u : 0; }
   return order.filter(function(id) { return s.plans[id] && rpIsEnrolled(s.plans[id]); })
     .sort(function(a, b) { return since(a) - since(b) || order.indexOf(a) - order.indexOf(b); });
@@ -163,8 +172,10 @@ function rpEnrolledIds(store, order) {
 function rpVisibleItems(plan, state, hideChron) {
   return hideChron ? plan.items.filter(function(it) { return !it.chron; }) : plan.items;
 }
+/** True when the item is currently marked read in this plan state. */
 function _isChecked(state, id) { var r = state.items[id]; return !!(r && r.r === 1); }
 
+/** Whole-number percent of `cw` out of `tw` (0 when `tw` is 0). */
 function _pct(cw, tw) { return tw > 0 ? Math.floor(100 * cw / tw) : 0; }  // floor: nothing unchecked ever shows 100%
 
 /**

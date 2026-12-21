@@ -13,17 +13,17 @@ import {
   online, studyScope, setStudyScope,
   closeOverlay, escHtml, mdToHtml, htmlToText, plainNotesToHtml,
   toast, toastSuccess, parseVerseChunks, logError, CHANGELOG
-} from './utils.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
 
-import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.2';
-import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.2';
-import { openConfirm } from './media.js?v=4.73.2';
-import { syncToGist } from './sync.js?v=4.73.2';
-import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.2';
-import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.2';
-import { decodeMorph } from './morph.js?v=4.73.2';
-import { hebrewVerses } from './versemap.js?v=4.73.2';
-import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.2';
+import { saveStudy, persist, syncFromInputs } from './storage.js?v=4.73.3';
+import { offlineBibleText, offlineGroundData, offlineHasPack, offlineCanRead, OFFLINE_DATA_CDN } from './offline.js?v=4.73.3';
+import { openConfirm } from './media.js?v=4.73.3';
+import { syncToGist } from './sync.js?v=4.73.3';
+import { memAddWithToast, memBuildVerseRef, memRangeLabel, memJoinVerses, renderMemoryList } from './memory.js?v=4.73.3';
+import { _ttsActive, _ttsSource, _ttsIdx, ttsStop, ttsGetVoice } from './tts.js?v=4.73.3';
+import { decodeMorph } from './morph.js?v=4.73.3';
+import { hebrewVerses } from './versemap.js?v=4.73.3';
+import { normOriginal, scriptOf, buildTranslitMap, findForms, findFormsByTranslit, formCandidates, joinRefs, engLookup, defStems, parseCountScope, parseCountQuestion, findNamePron, pronSpeakText } from './wordlookup-core.js?v=4.73.3';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // These live in ui.js. Replaced with direct imports in Session 5.
@@ -86,6 +86,7 @@ var RES_METHODS;
 
 // Setters for cross-module writes
 export function setAiPanelResults(obj){ aiPanelResults=obj; }
+/** Sets which AI result tab is active. */
 export function setAiActiveTab(k){ aiActiveTab=k; }
 
 // SECTION 11 — BIBLE API
@@ -268,6 +269,7 @@ function highlightScrVerse(idx){
   document.querySelectorAll('#scrdisplay .readverse-focus').forEach(function(e){e.classList.remove('readverse-focus');});
   el.classList.add('readverse-focus');
   var scrolled=false;
+  // Scrolls the highlighted verse to the middle of the screen, once only.
   function doScroll(){
     if(scrolled)return;
     scrolled=true;
@@ -506,6 +508,7 @@ async function fetchGroundData(path){
   _groundCache[path]=d;
   return d;
 }
+/** Pads a book number to two digits (e.g. 5 becomes 05) to match the data file names. */
 function _padBookNum(n){return n<10?'0'+n:''+n;}
 /** Per-verse word-level data (Greek NT / Hebrew OT) for a whole book. */
 async function getMaculaBook(bookNum){return fetchGroundData('macula/'+_padBookNum(bookNum)+'.json');}
@@ -893,6 +896,7 @@ function _within1(a,b){
 function _translitAllowed(tok,allowed){
   var parts=String(tok||'').split(/[\s\-\u2010-\u2015\/\u00B7]+/).map(_foldTranslit).filter(Boolean);
   if(!parts.length)return true;
+  // A transliteration part passes if it is 1-2 letters, is in the allowed list, or (4+ letters) is one character away from an allowed entry.
   function ok(p){
     if(p.length<=2||allowed.indexOf(p)>-1)return true;
     if(p.length>=4)for(var i=0;i<allowed.length;i++){if(allowed[i].length>=4&&_within1(allowed[i],p))return true;}
@@ -958,6 +962,7 @@ function _contextSnippet(text,tok,boundaryClass){
   return text.slice(start,end);
 }
 
+/** Checks AI tool output against the verified source data (`ground`) and replaces anything not backed by it (Strong's numbers, Greek/Hebrew words, transliterations, cross-references) with an "unverified ... removed" marker. Returns the cleaned text and the list of what was stripped. */
 function verifyGroundedOutput(tool,content,ground,passageRef){
   // Normalize to NFC before extracting tokens -- the AI provider can emit accented
   // Greek/Hebrew as decomposed base+combining-mark sequences (\u0300-\u036F) even
@@ -1367,6 +1372,7 @@ async function buildOrigLangGuard(ref,scope){
     if(!parsed)return g;
     var lg=await buildLexicalGround(parsed.book,parsed,scope==='book');
     var seenT={},lines=[];
+    // Adds a transliteration (and each of its parts) to the allowed list, folded to plain letters, without duplicates.
     function addT(t){var f=_foldTranslit(t);if(f&&g.allowedTranslits.indexOf(f)<0)g.allowedTranslits.push(f);String(t||'').split(/[^A-Za-zÀ-ɏʰ-˿ᴀ-ᶿḀ-ỿ]+/).forEach(function(p){var pf=_foldTranslit(p);if(pf&&g.allowedTranslits.indexOf(pf)<0)g.allowedTranslits.push(pf);});}
     (lg.wordEntries||[]).forEach(function(e){
       if(e.word)g.allowedWords.push(e.word);
@@ -1398,6 +1404,7 @@ function _origLangPromptBlock(g){
  */
 var NO_CITATIONS_RULE=' Do not name or cite any specific scholar, author, book, article, atlas, commentary, or publication date. Describe positions in general terms instead (for example "a traditional view" or "many archaeologists"), and note that these points should be checked against a trusted reference.';
 
+/** Builds the full AI prompt for a study tool: the passage or book, the translation, the tool's own instructions and the standing rule against theological conclusions. */
 async function buildPrompt(tool,ref,trans,scope){
   var isBook=(scope||studyScope)==='book',book=getBookFromRef(ref);
   var subject=isBook?'the book of '+book+' as a whole':ref; // Governs whether prompts say 'this passage' or 'the book of X'
@@ -2181,6 +2188,7 @@ function _wordCardHeading(w){
   return (gloss?escHtml(gloss)+' — ':'')+orig+suffix;
 }
 
+/** Redraws the saved words list from every study's words flagged for the global list plus words saved without a study open. */
 function renderWordList(){
   loadStudies();
   var words=[];
@@ -2650,13 +2658,16 @@ async function _lexFormNote(found,query,isOT){
   try{flat=(await getOccurrenceFlat()).flat;}catch(e){}
   var shown=found.slice(0,4);
   var forms=[];shown.forEach(function(f){if(forms.indexOf(f.form)<0)forms.push(f.form);});
+  // The form to show for a word: its surface spelling, else its form.
   function disp(f){return f.surface||f.form;}
+  // Builds the "Used N times" text for a form, with example references when there are any.
   function usage(f){
     var refs=flat?f.refs.map(function(i){return flat[i];}).filter(Boolean):[];
     var t=f.n===1?'Used once':'Used '+f.n+' times';
     if(refs.length)t+=(f.n<=refs.length?': ':', for example in ')+joinRefs(refs);
     return t+'.';
   }
+  // Returns the form's grammar chip (from its morphology code) as escaped text, or an empty string.
   function parse(f){
     var c=decodeMorph(f.morph,isOT);
     return c&&c.chip&&c.chip.charAt(0)!=='['?escHtml(c.chip)+'. ':'';
@@ -2826,7 +2837,9 @@ async function _lexFullLookup(query,btn,res,bar,found,typed){
 
 // ── Concordance paging (v4.49.4) ──────────────────────────────────────────
 var _lexLive=null; // live Look Up Word result: {lex, query, page, seq, counted, book, view}
+/** Strips the chapter and verse from a reference, leaving the book name. */
 function _lexBookOf(ref){return ref.replace(/ \d+:\d+$/,'');}
+/** Formats a count as "1 time" or "N times". */
 function _lexTimes(n){return n+' time'+(n===1?'':'s');}
 /** v4.71.0: the "Times Used" box: whole-Bible total and one button per book. Live view only; never saved with the word. */
 function _lexCountDraw(live){
@@ -2834,6 +2847,7 @@ function _lexCountDraw(live){
   if(!box||_lexLive!==live||!live.counted)return;
   var books=[],by={},total=0,occ=live.lex.occurrences;
   occ.forEach(function(o){var b=_lexBookOf(o.ref);if(!by[b]){by[b]=0;books.push(b);}by[b]+=o.n;total+=o.n;});
+  // Builds one book button for the Times Used box, styled as selected when `on`.
   var btn=function(label,i,on){return '<button class="btn btn-sm '+(on?'btn-primary':'btn-ghost')+'" aria-pressed="'+on+'" onclick="lexOccBook('+i+')">'+label+'</button>';};
   live.books=books;
   box.innerHTML='<div class="lex-sec-title">Times Used</div>'
@@ -2918,6 +2932,7 @@ function _lexOccTitle(lex,asSaved){
   if(!t&&n>=LEX_OCC_STORED_CAP)return 'Concordance &mdash; first '+n+' Verses (KJV)';
   return 'Concordance &mdash; '+n+' Verse'+(n!==1?'s':'')+' (KJV)';
 }
+/** Builds the HTML for one occurrence row: its reference (with a count when shown), and its verse text, a loading note, or a could-not-load note. */
 function _lexOccRowHTML(occ,showTimes){
   var h='<div class="lex-occur"><div class="lex-occur-ref">'+escHtml(occ.ref)+(showTimes&&occ.n>1?' &middot; '+occ.n+'\u00d7':'')+'</div>';
   if(occ.text)h+='<div class="lex-occur-text">'+escHtml(occ.text)+'</div>';
@@ -3391,6 +3406,7 @@ function _btParseSection(ref){
   else{s=[c1,v1];e=(n2===null)?[c1,v1]:(c2!==null?[c2,n2]:[c1,n2]);}
   return {book:p.book,s:s,e:e};
 }
+/** True when chapter `c`, verse `v` falls inside the section `sec` (start and end inclusive). */
 function _btInSec(sec,c,v){
   return (c>sec.s[0]||(c===sec.s[0]&&v>=sec.s[1]))&&(c<sec.e[0]||(c===sec.e[0]&&v<=sec.e[1]));
 }
@@ -3413,6 +3429,7 @@ async function openBibleTools(ref,trans,focusKey,verseNums){
   _btRender();
   await _btLoad();
 }
+/** Loads the cross-references for the open Bible Tools passage: keeps the verses inside the section, sorts each verse's references strongest first, and sets the state to ready (or error). Ignores the result if the sheet was closed meanwhile. */
 async function _btLoad(){
   var x=_btCtx;if(!x)return;
   x.state='loading';_btRender();
@@ -3473,6 +3490,7 @@ function _btRender(){
   if(x.tool==='cmp')_btCmpHydrate();
   if(x.tool==='ilx')_btIlxHydrate();
 }
+/** Builds the HTML for one verse in the cross-reference list: a header button, and its references when it is open. */
 function _btVerseHTML(d){
   var x=_btCtx,k=d.c+':'+d.v,multi=x.sec.s[0]!==x.sec.e[0];
   var isOpen=!!x.open[k]&&d.refs.length>0;
@@ -3498,6 +3516,7 @@ function _btHydrate(d){
     });
   });
 }
+/** Loads the cached, formatted verse text for a citation in the translation currently selected. */
 function _btLoadText(cit){return _btLoadTextFor(cit,_btCtx.trans);}
 /** Cached, formatted verse text for one citation in one translation. `alive` (optional) lets a queued request bail out once the row it was for is gone. */
 function _btLoadTextFor(cit,t,alive){
@@ -3543,7 +3562,9 @@ async function _btFetchText(cit,trans,alive){
 }
 /** Spaces Bolls requests ~300ms apart and retries HTTP 429 (it throttles bursts of 8 chapters at once). */
 var _btBollsNext=0;
+/** Returns a promise that resolves after `ms` milliseconds. */
 function _btWait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+/** Fetches a Bolls URL as JSON, spacing requests about 0.3 seconds apart and retrying when asked to slow down. */
 async function _btBollsGet(url){
   for(var i=0;;i++){
     var now=Date.now(),at=Math.max(now,_btBollsNext);_btBollsNext=at+300;
@@ -3554,6 +3575,7 @@ async function _btBollsGet(url){
     return r.json();
   }
 }
+/** Fetches (once, then caches) one chapter from Bolls for a translation code and book, with verse markup removed. */
 function _btBollsChapter(code,book,c){
   var k=code+'|'+book+'|'+c;
   if(!_btChap[k]){
@@ -3563,13 +3585,17 @@ function _btBollsChapter(code,book,c){
   }
   return _btChap[k];
 }
+/** Formats verse text chunks as escaped HTML; a single chunk is plain text, several get small superscript labels. */
 function _btFormat(chunks){
   if(chunks.length===1)return escHtml(chunks[0].text.replace(/\s+/g,' ').trim());
   return chunks.map(function(ch){return (ch.label?'<sup>'+escHtml(ch.label)+'</sup>':'')+escHtml(ch.text);}).join(' ');
 }
 
+/** Opens the chosen Bible Tools tool, or closes it if it is already open, then redraws. */
 function btToggleTool(t){if(!_btCtx)return;_btCtx.tool=(_btCtx.tool===t)?null:t;_btRender();}
+/** Retries loading the cross-references after a failure. */
 function btRetry(){_btLoad();}
+/** Opens or closes one verse's cross-references in the list (no-ops when the verse has none). */
 function btToggleVerse(k){
   var x=_btCtx;if(!x||!x.verses)return;
   var d=x.verses.filter(function(v){return v.c+':'+v.v===k;})[0];if(!d||!d.refs.length)return;
@@ -3584,6 +3610,7 @@ function _btBookName(ref){return String(ref).trim().replace(/\s+\d+(?::.*)?(?:[-
 /** Verses the picker offers: the passage's verses plus any verse cross-refs know about, plus the current pick. */
 function _btCmpVerses(){
   var x=_btCtx,m={};
+  // Adds a chapter:verse pair to the set of verses to list (ignores zero or negative numbers).
   function add(c,v){if(c>0&&v>0)m[c+':'+v]={c:c,v:v};}
   if(x.nums)x.nums.nums.forEach(function(n){if(_btInSec(x.sec,x.nums.c,n))add(x.nums.c,n);});
   if(x.verses)x.verses.forEach(function(d){add(d.c,d.v);});
@@ -3599,7 +3626,9 @@ function _btCmpOrder(){
   saved.concat(_BT_TRANS).forEach(function(t){if(_BT_TRANS.indexOf(t)>=0&&!seen[t]){seen[t]=1;out.push(t);}});
   return out;
 }
+/** Returns a translation's short display label, or its upper-cased code. */
 function _btTLabel(t){return _BT_LABEL[t]||t.toUpperCase();}
+/** Builds the translation-comparison view: a verse picker and one row per translation. */
 function _btCmpHTML(){
   var x=_btCtx,vs=_btCmpVerses(),multi=x.sec.s[0]!==x.sec.e[0];
   var h='<div class="bt-list">';
@@ -3614,15 +3643,18 @@ function _btCmpHTML(){
   }).join('');
   return h+'</div>';
 }
+/** Returns the selected verse as a citation such as Genesis 1:1, or an empty string. */
 function _btCmpCit(){
   var x=_btCtx;if(!x||!x.cmpSel)return '';
   var pr=x.cmpSel.split(':');return _btBookName(x.ref)+' '+pr[0]+':'+pr[1];
 }
+/** Starts loading the verse text for every translation row in the comparison. */
 function _btCmpHydrate(){
   var x=_btCtx;if(!x||!x.cmpSel)return;
   var cit=_btCmpCit(),sel=x.cmpSel;
   _btCmpOrder().forEach(function(t){_btCmpLoadRow(t,cit,sel);});
 }
+/** Loads one translation's text for the selected verse into its row, with a Retry on failure. For the Old Testament, YLT is read from a downloaded pack because the online source has only the New Testament. */
 function _btCmpLoadRow(t,cit,sel,yltOk){
   var x=_btCtx,el=document.getElementById('bt-c-'+t);if(!x||!el)return;
   if(t==='ylt'&&x.sec.book<=39&&!yltOk){
@@ -3639,6 +3671,7 @@ function _btCmpLoadRow(t,cit,sel,yltOk){
   // v4.51.0 (finding U): the free source returns unrelated licensing text for the NIV, so show Not available instead.
   if(t==='niv'){el.innerHTML='<span class="bt-na">Not available in this source (the NIV text is licensed and cannot be shown here).</span>';return;}
   el.textContent='Loading…';
+  // True while this comparison row is still the one the user is looking at (same sheet, verse and tool).
   var alive=function(){return _btCtx===x&&x.cmpSel===sel&&x.tool==='cmp';};
   _btLoadTextFor(cit,t,alive).then(function(html){
     var e=document.getElementById('bt-c-'+t);if(e&&alive())e.innerHTML=html;
@@ -3649,8 +3682,11 @@ function _btCmpLoadRow(t,cit,sel,yltOk){
     if(e&&alive())e.innerHTML='<span class="bt-na">Couldn\'t load this translation.</span> <button class="btn btn-sm btn-ghost" onclick="btCmpRetry(\''+t+'\')">Retry</button>';
   });
 }
+/** Retries one translation row in the comparison. */
 function btCmpRetry(t){if(_btCtx&&_btCtx.cmpSel)_btCmpLoadRow(t,_btCmpCit(),_btCtx.cmpSel);}
+/** Selects the verse to compare and redraws. */
 function btCmpPick(k){if(!_btCtx)return;_btCtx.cmpSel=k;_btRender();}
+/** Turns the comparison's reorder mode on or off and redraws. */
 function btCmpEditToggle(){if(!_btCtx)return;_btCtx.cmpEdit=!_btCtx.cmpEdit;_btRender();}
 /** Moves one translation up (-1) or down (+1) and saves the order in sett.cmpOrder (the only value Bible Tools stores). */
 function btCmpMove(t,dir){
@@ -3687,9 +3723,11 @@ function _btIlxHTML(){
   h+='<div id="bt-il-rows"><div class="bt-note"><div class="spin"></div>Loading words…</div></div></div>';
   return h;
 }
+/** Loads the interlinear (original-language word by word) rows for the selected verse into the box, stopping if the user has moved on. */
 async function _btIlxHydrate(){
   var x=_btCtx;if(!x||!x.cmpSel)return;
   var sel=x.cmpSel,book=x.sec.book,isOT=book<=39;
+  // True while this interlinear load is still the one the user is looking at (same sheet, verse and tool).
   var alive=function(){return _btCtx===x&&x.cmpSel===sel&&x.tool==='ilx';};
   var box=document.getElementById('bt-il-rows');if(!box)return;
   try{
@@ -3736,6 +3774,7 @@ async function _btIlxHydrate(){
     if(alive())box.innerHTML='<div class="bt-note">Could not load the words for this verse. Check your connection.<button class="btn btn-sm btn-ghost" style="margin-left:8px" onclick="btIlxRetry()">Try again</button></div>';
   }
 }
+/** Builds the HTML for one interlinear word row: lemma, transliteration and the other details, marked right-to-left for Hebrew. */
 function _btIlxRowHTML(r,i){
   var dir=r.rtl?'rtl':'ltr',lang=r.rtl?'he':'grc';
   var meta=[];
@@ -3761,6 +3800,7 @@ function btIlxToggle(i){
     var ch=b.querySelector('.bt-chev');if(ch)ch.textContent=c.hidden?'▸':'▾';
   }
 }
+/** Retries loading the interlinear rows. */
 function btIlxRetry(){if(_btCtx)_btIlxHydrate();}
 /** Study-screen entry point: the active reference's passage, in the translation currently selected there. */
 function openBibleToolsFromStudy(){

@@ -229,6 +229,7 @@ function stemMapFor(glossIndex) {
  */
 export function engLookup(query, glossIndex, phraseIndex) {
   var q = String(query).toLowerCase().trim(), nums = [], hits = {}, exact = {};
+  // Adds a Strong's number to the result list once.
   var add = function (sn) { if (nums.indexOf(sn) < 0) nums.push(sn); };
   var ek = engKey(q);
   if (!ek.stems.length || !glossIndex) return { nums: nums, exact: exact, hits: hits, stems: ek.stems };

@@ -26,38 +26,38 @@
 'use strict';
 
 /* VERSION:BEGIN */
-const VERSION = '4.73.2';
+const VERSION = '4.73.3';
 /* VERSION:END */
 /* PRECACHE:BEGIN */
 const PRECACHE = [
-  'app.js?v=4.73.2',
+  'app.js?v=4.73.3',
   'icons/icon-192.png',
   'icons/icon-512-maskable.png',
   'icons/icon-512.png',
   'index.html',
   'manifest.json',
-  'media.js?v=4.73.2',
-  'memory-core.js?v=4.73.2',
-  'memory.js?v=4.73.2',
-  'morph.js?v=4.73.2',
-  'offline.js?v=4.73.2',
-  'readingplan-core.js?v=4.73.2',
-  'readingplan-data.js?v=4.73.2',
-  'readingplan.js?v=4.73.2',
-  'shell.js?v=4.73.2',
-  'storage.js?v=4.73.2',
-  'studyTools.js?v=4.73.2',
-  'sync.js?v=4.73.2',
-  'tts.js?v=4.73.2',
-  'ui.js?v=4.73.2',
-  'utils.js?v=4.73.2',
+  'media.js?v=4.73.3',
+  'memory-core.js?v=4.73.3',
+  'memory.js?v=4.73.3',
+  'morph.js?v=4.73.3',
+  'offline.js?v=4.73.3',
+  'readingplan-core.js?v=4.73.3',
+  'readingplan-data.js?v=4.73.3',
+  'readingplan.js?v=4.73.3',
+  'shell.js?v=4.73.3',
+  'storage.js?v=4.73.3',
+  'studyTools.js?v=4.73.3',
+  'sync.js?v=4.73.3',
+  'tts.js?v=4.73.3',
+  'ui.js?v=4.73.3',
+  'utils.js?v=4.73.3',
   'vendor/jspdf.umd.min.js',
   'vendor/mammoth.browser.min.js',
   'vendor/purify.min.js',
   'vendor/quill.min.js',
   'vendor/quill.snow.css',
-  'versemap.js?v=4.73.2',
-  'wordlookup-core.js?v=4.73.2'
+  'versemap.js?v=4.73.3',
+  'wordlookup-core.js?v=4.73.3'
 ];
 /* PRECACHE:END */
 
@@ -195,6 +195,7 @@ self.addEventListener('fetch', function (e) {
  */
 function navigationResponse(req, url) {
   var shellIndex = abs('index.html');
+  // Looks up the cached app page (index) in the current shell cache.
   var fromCache = function () {
     return caches.match(shellIndex, { cacheName: SHELL_CACHE });
   };

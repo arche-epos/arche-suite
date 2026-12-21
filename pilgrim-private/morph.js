@@ -28,6 +28,7 @@ var G_MOOD = {I:'indicative',S:'subjunctive',O:'optative',M:'imperative',N:'infi
 var G_FLAG = {C:'comparative',S:'superlative',N:'negative',I:'interrogative',ATT:'Attic form',K:'crasis (joined with "and"/"also")'};
 var G_INDECL = {PRI:'indeclinable proper name',LI:'indeclinable (a letter)',OI:'indeclinable',NUI:'indeclinable number'};
 
+/** Decodes a Greek case + number (+ gender) code such as ASM or GP into words. Returns null if the code doesn't fit. */
 function _gCNG(s){
   // case + number [+ gender], e.g. "ASM", "GP", "NSF"
   var m=/^([NGDAV])([SP])([MFN])?$/.exec(s);
@@ -98,6 +99,7 @@ var H_SUFFIX = {d:'Directional “here” ending',h:'Paragogic “here” ending
  * the position, never from the letter alone. 'x' means unspecified and is skipped.
  */
 var H_FIELD = {P:H_PERSON,G:H_GEN,N:H_NUM,S:H_STATE};
+/** Decodes a run of Hebrew/Aramaic morphology characters into readable parts; codes it can't read are collected in `unknown`. */
 function _hFields(chars,kinds,seg,unknown){
   var out=[];
   for(var i=0;i<chars.length;i++){
@@ -154,6 +156,7 @@ function _hSegment(seg,isAram,unknown){
   return '['+seg+']';
 }
 
+/** Decodes a Hebrew or Aramaic morphology code into a readable chip. An unrecognized language letter gives a bracketed chip and the code in `unknown`. */
 function _decodeHebrew(morph){
   var s=String(morph||''),unknown=[];
   var lang=s.charAt(0);
@@ -189,6 +192,7 @@ function decodeMorph(morph,isOT){
  */
 var _GL_LEAD = /^(?:(?:perhaps|probably|apparently|literally|properly|hence|i\.e\.|by implication|also|or|and)(?:\s+|$))+/i;
 var _GL_USAGE = /^(?:adverb or preposition|used very widely|used|a primitive|primitive|a prim|a form|a variation|the same|contracted)\b/i;
+/** Shortens a Strong's definition to a brief gloss: drops parenthetical notes and leading filler, and keeps the first clause. */
 function shortGloss(strongsDef){
   var t=String(strongsDef||'').replace(/\([^)]*\)/g,' ').replace(/\(.*$/,' ').replace(/\)/g,' ').replace(/\s+/g,' ').trim();
   var clauses=t.split(/[;,:]/).map(function(c){return c.replace(_GL_LEAD,'').replace(/[\s.]+$/,'').trim();}).filter(Boolean);

@@ -13,7 +13,7 @@ import {
   trackEvent,
   logError,
   toast
-} from './utils.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
 
 // ── Cross-module state accessors (window.* during extraction phase) ─────────
 // These live in studyTools.js (_aiResults(), _aiActiveTab()) and ui.js (Quill).
@@ -56,7 +56,9 @@ var _ttsRepeatRead = false, _ttsRepeatScr = false; // v4.49.7: separate Repeat p
 
 // ── Setters for cross-module writes ─────────────────────────────────────────
 export function setTtsActive(v)  { _ttsActive  = v; }
+/** Sets the paused flag for reading aloud. */
 export function setTtsPaused(v)  { _ttsPaused  = v; }
+/** Sets which source (AI result, notes and so on) is being read aloud. */
 export function setTtsSource(v)  { _ttsSource  = v; }
 
 
@@ -103,6 +105,7 @@ function _ttsStripMd(t){
     .replace(/[*#`|]+/g,' ')
     .replace(/[ \t]+/g,' ');
 }
+/** Returns the plain text to read aloud for a source (AI result, field notes, conclusions, outline and so on), preferring the live editor text over the saved copy. */
 function ttsGetText(source){
   if(source==='ai'){if(!_aiActiveTab())return '';var ar=activeRef();return _ttsStripMd(_aiResults()[_aiActiveTab()]||(ar&&ar.deep&&ar.deep[_aiActiveTab()])||'');}
   if(source==='fn'){return (_qFN()&&_qFN().getText().trim())||htmlToText(cur&&cur.fieldNotes)||'';}
@@ -148,6 +151,7 @@ function ttsSyncAfterResume(){
     _ttsActive=false;_ttsPaused=true;ttsUpdateBtn(_ttsSource,'paused');
   }
 }
+/** Pauses reading aloud: cancels the voice, marks it paused and updates the button. */
 function ttsPause(){if(window.speechSynthesis)window.speechSynthesis.cancel();_ttsActive=false;_ttsPaused=true;ttsUpdateBtn(_ttsSource,'paused');}
 /**
  * Starts TTS playback for the given source, beginning at the specified sentence index.
@@ -453,13 +457,16 @@ function ttsPracticeStart(reference,text,onState){
   _ttsPracCb=onState||null;
   var sid=_ttsPracSession;
   var verse=String(text||'').replace(/\[\d+\]/g,' ').replace(/\s+/g,' ').trim();
+  // Pauses practice mode for the chosen gap, then runs `next` (does nothing if the session has since ended).
   function wait(next){
     _ttsPracSetState('waiting');
     _ttsPracTimer=setTimeout(function(){_ttsPracTimer=null;if(sid!==_ttsPracSession)return;next();},_ttsPracGap*1000);
   }
+  // Speaks a string in sentence-sized parts, one after another, then calls `done`.
   function speakAll(str,done){
     var parts=ttsSplit(String(str||'')).map(function(p){return p.trim();}).filter(Boolean);
     var i=0;
+    // Speaks the next part with the saved rate and volume, then continues; stops if the session ended.
     function nextPart(){
       if(sid!==_ttsPracSession)return;
       if(i>=parts.length){done();return;}
@@ -473,6 +480,7 @@ function ttsPracticeStart(reference,text,onState){
     _ttsPracSetState('speaking');
     nextPart();
   }
+  // One practice round: speak the reference, wait, speak the verse, then (if repeat is on) wait and go again, otherwise stop.
   function cycle(){
     speakAll(reference,function(){
       wait(function(){
@@ -493,6 +501,7 @@ function getTTSPracticeRepeat(){return _ttsPracRepeat;}
 /** Flips Practice Repeat and returns the new value. @returns {boolean} */
 /** Turns Practice Repeat off (called whenever Practice opens). */
 function resetTTSPracticeRepeat(){_ttsPracRepeat=false;}
+/** Flips practice-mode repeat on or off and returns the new value. */
 function toggleTTSPracticeRepeat(){_ttsPracRepeat=!_ttsPracRepeat;return _ttsPracRepeat;}
 
 // ── Named exports ────────────────────────────────────────────────────────────

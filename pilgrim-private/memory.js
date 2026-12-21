@@ -9,19 +9,20 @@
 // Imports only utils.js + memory-core.js so sync.js / ui.js / studyTools.js can all import
 // this module without creating a dependency cycle.
 
-import { SK_MEM, online, escHtml, toast, logError } from './utils.js?v=4.73.2';
-import { ttsPracticeStart, ttsPracticeStop, getTTSPracticeGap, setTTSPracticeGap, getTTSPracticeRepeat, toggleTTSPracticeRepeat, resetTTSPracticeRepeat } from './tts.js?v=4.73.2';
+import { SK_MEM, online, escHtml, toast, logError } from './utils.js?v=4.73.3';
+import { ttsPracticeStart, ttsPracticeStop, getTTSPracticeGap, setTTSPracticeGap, getTTSPracticeRepeat, toggleTTSPracticeRepeat, resetTTSPracticeRepeat } from './tts.js?v=4.73.3';
 import {
   memEmptyStore, memNormalizeStore, memAddKey, memMakeItem, memMerge, memBuildVerseRef,
   memRangeLabel, memJoinVerses, memGetDueChunks, memGetAllChunks, memBuildBlankedText,
   memGradeAttempt, memNextChunkState, MEM_LEVEL_MAX
-} from './memory-core.js?v=4.73.2';
+} from './memory-core.js?v=4.73.3';
 
 // ── Sync trigger (wired by app.js so this module never imports sync.js) ─────
 var _memSyncFn = null;
 var _memSyncTimer = null;
 /** @param {Function} fn - Called (debounced 3s) after a local change; should push to the Gist. */
 function memWireSync(fn) { _memSyncFn = fn; }
+/** Schedules a sync of Scripture Memory about 3 seconds from now, restarting the wait on each call. Does nothing when offline or when no sync function is wired. */
 function _memQueueSync() {
   if (!online || !_memSyncFn) return;
   if (_memSyncTimer) clearTimeout(_memSyncTimer);
@@ -51,6 +52,7 @@ function memSave(store) {
   try { localStorage.setItem(SK_MEM, JSON.stringify(store)); return true; }
   catch (e) { logError('Memory Save', e); toast('Could not save to Memory — storage may be full'); return false; }
 }
+/** Makes a new verse id: a random UUID when the browser has one, otherwise a time-and-random fallback. */
 function _memNewId() {
   if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
   return 'mv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -163,6 +165,7 @@ function renderMemoryList() {
     '</div>';
   }).join('');
 }
+/** Delete-button handler: deletes the verse whose id is on the button. */
 function memDeleteBtn(btn) { memDelete(btn.getAttribute('data-mvid')); }
 
 /** Shows/hides the manual-entry form. */

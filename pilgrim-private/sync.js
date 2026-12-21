@@ -14,20 +14,25 @@ import {
   toast, toastSuccess,
   migrateStudy, todayStr, logError, trackEvent,
   stripAiResultsForBackup, carryAiResults, makeSafetyCopy
-} from './utils.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
 
-import { persist, reportStorageSnapshot } from './storage.js?v=4.73.2';
-import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.2';
-import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.2';
+import { persist, reportStorageSnapshot } from './storage.js?v=4.73.3';
+import { memExportStore, memMergeRemote, memReplaceFromRemote } from './memory.js?v=4.73.3';
+import { rpExportStore, rpHasData, rpMergeRemote, rpReplaceFromRemote } from './readingplan.js?v=4.73.3';
 
 // ── Cross-module accessors (window.* during extraction phase) ───────────────
 // Tags-module state and UI functions live in ui.js / tags section.
 // These are replaced with direct imports when ui.js is finalized in Session 5.
 function _DELETED_TAGS()         { return window.DELETED_TAGS || []; }
+/** Merges two deleted-tag lists using the app's merge function (returns `a` unchanged if that function isn't available yet). */
 function _mergeDeletedTags(a,b)  { return window.mergeDeletedTags ? window.mergeDeletedTags(a,b) : a; }
+/** Removes deleted tags from a tag list using the app's function (returns the list unchanged if it isn't available yet). */
 function _applyTagTombstones(t,d){ return window.applyTagTombstones ? window.applyTagTombstones(t,d) : t; }
+/** Fixes a tag's color via the app's function, if available. */
 function _repairTagColor(t)      { if(window.repairTagColor) window.repairTagColor(t); }
+/** Saves the tag list via the app's function, if available. */
 function _persistTags()          { if(window.persistTags) window.persistTags(); }
+/** Saves the deleted-tag list via the app's function, if available. */
 function _persistDeletedTags()   { if(window.persistDeletedTags) window.persistDeletedTags(); }
 /** @returns {Object|null} Field Notes Quill instance */
 function _qFN()    { return window._qFN    || null; }

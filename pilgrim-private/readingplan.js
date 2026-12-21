@@ -8,20 +8,21 @@
 // safety copy (utils.js) and removed by Clear All through the existing per-user suffix rule.
 // Imports only utils.js + core + data so sync.js / ui.js can import this module without a dependency cycle.
 
-import { SK_READPLAN, online, escHtml, toast, logError } from './utils.js?v=4.73.2';
+import { SK_READPLAN, online, escHtml, toast, logError } from './utils.js?v=4.73.3';
 import {
   RP_PLAN_ID, rpEmptyStore, rpEmptyPlanState, rpNormalizeStore, rpStoreHasData, rpMerge,
   rpSetChecked, rpRestore, rpProgress, rpBookmark, rpGaps,
   rpIsEnrolled, rpSetEnrolled, rpHasProgress, rpEnrolledIds, rpReadStreak,
   rpItemPassages, rpContinuePos, rpGroupStartPos, rpStep
-} from './readingplan-core.js?v=4.73.2';
-import { rpBuildPlan, RP_PLAN_LIST } from './readingplan-data.js?v=4.73.2';
+} from './readingplan-core.js?v=4.73.3';
+import { rpBuildPlan, RP_PLAN_LIST } from './readingplan-data.js?v=4.73.3';
 
 // ── Sync trigger (wired by app.js so this module never imports sync.js) ─────
 var _rpSyncFn = null;
 var _rpSyncTimer = null;
 /** @param {Function} fn - Called (debounced 3s) after a local change; should push to the Gist. */
 function rpWireSync(fn) { _rpSyncFn = fn; }
+/** Schedules a sync of the reading plans about 3 seconds from now (restarting the wait on each call). Does nothing when offline or when no sync function is wired. */
 function _rpQueueSync() {
   if (!online || !_rpSyncFn) return;
   if (_rpSyncTimer) clearTimeout(_rpSyncTimer);
@@ -32,6 +33,7 @@ function _rpQueueSync() {
 var _plans = {};
 /** @param {string} [id] plan id (default The Biblical Story). Every caller passes the plan it means. */
 function _getPlan(id) { id = id || RP_PLAN_ID; return _plans[id] || (_plans[id] = rpBuildPlan(id)); }
+/** Returns the ids of every plan in the library, in library order. */
 function _planIds() { return RP_PLAN_LIST.map(function(p) { return p.id; }); }
 
 // ── Store I/O ───────────────────────────────────────────────
@@ -57,6 +59,7 @@ function rpSave(store) {
   try { localStorage.setItem(SK_READPLAN, JSON.stringify(store)); return true; }
   catch (e) { logError('Reading Plan Save', e); toast('Could not save reading progress — storage may be full'); return false; }
 }
+/** Returns one plan's progress state from the store, creating an empty one if that plan has none yet. */
 function _planState(store, id) {
   id = id || RP_PLAN_ID;
   if (!store.plans[id]) store.plans[id] = rpEmptyPlanState();
@@ -90,6 +93,7 @@ function rpReplaceFromRemote(remote) {
 // ── UI state (in memory only; group expand/collapse is never stored) ─────────
 var _ui = { open: false, planId: RP_PLAN_ID, view: 'plan', parts: {}, groups: {}, about: null, bound: false, browseAbout: {}, browseBound: false };
 
+/** Formats a timestamp as a short US date (e.g. Dec 21), adding the year only when it is not the current year. */
 function _fmtDate(ms) {
   var d = new Date(ms), now = new Date();
   var o = { month: 'short', day: 'numeric' };
@@ -102,6 +106,7 @@ function _gapLine(gaps) {
   var word = gaps.hasEvents ? 'item' : 'chapter';
   return gaps.count + ' unchecked ' + word + (gaps.count === 1 ? '' : 's') + ' before here';
 }
+/** Returns the HTML for a progress bar filled to `pct` percent, `h` pixels tall (default 6). */
 function _bar(pct, h) {
   return '<div class="rp-bar" style="height:' + (h || 6) + 'px"><div class="rp-bar-fill" style="width:' + pct + '%"></div></div>';
 }
@@ -189,6 +194,7 @@ function rpClosePlan() {
   rpRenderCard();
   _rpBrowseRefresh();
 }
+/** Redraws the plan screen if it is open, and always refreshes the Progress-tab card. */
 function _rpRefreshIfVisible() {
   if (_ui.open) _rpRender();
   rpRenderCard();
@@ -209,6 +215,7 @@ function rpJumpLast() {
   if (node && node.scrollIntoView) node.scrollIntoView({ block: 'center' });
 }
 
+/** One click handler for the whole plan screen: finds which element was tapped (About, plan, play, group, item and so on) and runs the matching action. */
 function _rpBodyClick(ev) {
   var t = ev.target;
   while (t && t !== ev.currentTarget && !(t.getAttribute && (t.getAttribute('data-rp-about') || t.getAttribute('data-rp-id') || t.getAttribute('data-rp-part') || t.getAttribute('data-rp-group') || t.getAttribute('data-rp-goto') || t.getAttribute('data-rp-play')))) t = t.parentNode;
@@ -258,11 +265,13 @@ function _rpToggleItem(id) {
 
 // ── Undo toast (own element: the shared toast has no action button) ──────────
 var _undoTimer = null;
+/** Removes the Undo toast and cancels its timer. */
 function _rpHideUndo() {
   if (_undoTimer) { clearTimeout(_undoTimer); _undoTimer = null; }
   var el = document.getElementById('rp-undo');
   if (el && el.parentNode) el.parentNode.removeChild(el);
 }
+/** Shows a toast with `msg` and an Undo button that calls `onUndo`; it hides itself after a short time. */
 function _rpShowUndo(msg, onUndo) {
   _rpHideUndo();
   var el = document.createElement('div');
@@ -310,9 +319,11 @@ function _chip(it, st, bmId, defAuthor) {
   return '<div class="rp-chip' + (it.author ? ' rp-ps' : '') + (on ? ' on' : '') + (it.id === bmId ? ' bm' : '') + '" data-rp-id="' + it.id + '" title="' + escHtml(it.label + (it.author ? ' · ' + it.author : '')) + '">' +
     escHtml(it.short) + (au ? '<span class="rp-au">' + escHtml(au) + '</span>' : '') + '</div>';
 }
+/** Builds the HTML for a group's items, with sub-headings and a separate row for runs of Psalms, marking checked items and the bookmark (`bmId`). */
 function _itemsHtml(items, st, bmId, grp) {
   var out = [], lastSub = null, evMode = items.length && items[0].type === 'ev', run = null;
   var defAuthor = grp && grp.authorDefault ? grp.authorDefault : '';
+  // Writes out the current run of Psalm items as one row.
   function flush() { if (run) { out.push('<div class="rp-psrow">' + run.join('') + '</div>'); run = null; } }
   items.forEach(function(it) {
     if (it.sub && it.sub !== lastSub) { flush(); out.push('<div class="rp-sub">' + escHtml(it.sub) + '</div>'); lastSub = it.sub; }
@@ -324,9 +335,12 @@ function _itemsHtml(items, st, bmId, grp) {
   flush();
   return '<div class="' + (evMode ? 'rp-evlist' : 'rp-chips') + '">' + out.join('') + '</div>';
 }
+/** Returns the open/closed arrow for a collapsible heading. */
 function _chev(open) { return '<span class="rp-chev">' + (open ? '&#9662;' : '&#9656;') + '</span>'; }
+/** Returns a check mark when `done` is true, otherwise nothing. */
 function _tick(done) { return done ? '<span class="rp-tick">&#10003;</span>' : ''; }
 
+/** Whether the About box is open: the user's choice if they made one, otherwise open until the first chapter is checked. */
 function _rpAboutOpen(checked) { return _ui.about === null ? checked === 0 : !!_ui.about; }  // open by default until the first chapter is checked
 /** The About text of a plan (title, credit, paragraphs, optional list, prototype note), no wrapper. */
 function _aboutBodyHtml(about) {
@@ -337,6 +351,7 @@ function _aboutBodyHtml(about) {
     about.outro.map(function(p) { return '<p>' + escHtml(p) + '</p>'; }).join('') +
     (about.note ? '<div class="rp-about-note"><b>A note on this plan</b><br>' + escHtml(about.note) + '</div>' : '');
 }
+/** Builds the collapsible About this plan box, open or closed per `_rpAboutOpen`. */
 function _rpAboutHtml(checked, about) {
   var open = _rpAboutOpen(checked);
   return '<div class="rp-about"><div class="rp-about-head" data-rp-about="1">' + _chev(open) +
@@ -409,7 +424,9 @@ var _repOpen = false;    // Repeat popup menu open (v4.63.1; in memory)
 var _REP_OPTS = [['off', 'Off'], ['passage', 'This passage'], ['item', 'This item'], ['section', 'This section']];
 var _REP_SHORT = { passage: 'Passage', item: 'Item', section: 'Section' };
 
+/** Receives the Read-tab functions (load a passage, stop audio and so on) that ui.js hands over at startup. */
 function rpWireRead(fns) { _rd = fns; }
+/** True while a reading session (playing through a plan) is active. */
 function rpSessionActive() { return !!_sess; }
 /** The passage the session expects to be loaded now; ui.js compares it with a typed reference to tell a user change from a plan load. */
 function rpSessionRef() {
@@ -417,10 +434,12 @@ function rpSessionRef() {
   var it = _getPlan(_sess.planId).items[_sess.pos];
   return it ? (rpItemPassages(it)[_sess.passIdx] || '') : '';
 }
+/** Ends the reading session, resets repeat to off and refreshes the playback bar. */
 function rpEndSession() { if (!_sess) return; _sess = null; _repeat = 'off'; _repOpen = false; _renderBar(); }
 /** Exit button: ends the session and stops audio. The passage stays on screen. */
 function rpExitPlan() { var was = !!_sess; rpEndSession(); if (was && _rd && _rd.stop) _rd.stop(); }
 
+/** Returns the name of the group an item belongs to, or an empty string. */
 function _groupName(plan, it) {
   var g = plan.groups.filter(function(x) { return x.id === it.groupId; })[0];
   return g ? g.name : '';
@@ -508,7 +527,9 @@ function rpMarkRead() {
   if (_checkWithUndo(_sess.planId, it, 'Marked ' + it.label + ' read')) _renderBar();
   else toast('Already marked read');
 }
+/** Turns the stop-at-end-of-passage option on or off and refreshes the playback bar. */
 function rpSetStopAtEnd(on) { _stopAtEnd = !!on; _renderBar(); }
+/** Sets the repeat mode to passage, item or section (anything else means off), closes the Repeat popup and refreshes the bar. */
 function rpSetRepeat(mode) { _repeat = (mode === 'passage' || mode === 'item' || mode === 'section') ? mode : 'off'; _repOpen = false; _renderBar(); }
 /** Opens or closes the Repeat popup under the Repeat button (v4.63.1). */
 function rpToggleRepMenu(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _repOpen = !_repOpen; _renderBar(); }
@@ -581,6 +602,7 @@ function _renderBar() {
 
 // ── Start sheet: Continue, or choose a section ───────────────
 function _rpCloseStart() { var o = document.getElementById('rp-start-overlay'); if (o) o.classList.remove('on'); }
+/** Closes the where-to-start sheet (public wrapper for `_rpCloseStart`). */
 function rpCloseStart() { _rpCloseStart(); }
 
 /**
@@ -642,6 +664,7 @@ function rpEnroll(planId, on) {
   toast(on ? 'Started ' + plan.name : 'Left ' + plan.name + '. Your progress is kept.');
 }
 
+/** Returns a plan's status label for the plan list: Finished, Enrolled (with percent) or the not-started text. */
 function _planStatus(plan, st, pr) {
   var total = pr.overall.total, done = total > 0 && pr.overall.checked === total;
   if (done) return 'Finished';
@@ -651,6 +674,7 @@ function _planStatus(plan, st, pr) {
   return 'Not started';
 }
 
+/** Redraws the plan library list, keeping its scroll position. */
 function _rpBrowseRender() {
   var body = document.getElementById('rp-browse-body');
   if (!body) return;
@@ -674,10 +698,12 @@ function _rpBrowseRender() {
   body.innerHTML = html.join('');
   body.scrollTop = keep;
 }
+/** Redraws the plan library only if it is open. */
 function _rpBrowseRefresh() {
   var o = document.getElementById('rp-browse-overlay');
   if (o && o.classList.contains('on')) _rpBrowseRender();
 }
+/** Click handler for the plan library: works out which About, Start or Leave button was tapped and runs it. */
 function _rpBrowseClick(ev) {
   var t = ev.target;
   while (t && t !== ev.currentTarget && !(t.getAttribute && (t.getAttribute('data-rp-babout') || t.getAttribute('data-rp-bstart') || t.getAttribute('data-rp-bleave') || t.getAttribute('data-rp-bopen')))) t = t.parentNode;
@@ -702,6 +728,7 @@ function rpOpenBrowse() {
   _rpBrowseRender();
   var bb = document.getElementById('rp-browse-body'); if (bb) bb.scrollTop = 0;
 }
+/** Closes the plan library and refreshes the Progress-tab card. */
 function rpCloseBrowse() {
   var o = document.getElementById('rp-browse-overlay');
   if (o) o.classList.remove('on');

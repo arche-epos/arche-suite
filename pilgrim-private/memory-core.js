@@ -30,6 +30,7 @@ var MEM_CHUNK_SIZE = 4;                            // verses per chunk when spli
 var MEM_INTERVAL_LADDER = [1, 2, 4, 7, 14, 30, 60]; // days; index = chunk.interval
 var MEM_LEVEL_MAX = 4;                              // L0 (full text) .. L4 (free recall)
 
+/** Returns a fresh, empty Scripture Memory store (no verses, no deletions). */
 function memEmptyStore() { return { items: [], deleted: [] }; }
 
 /**
@@ -583,6 +584,7 @@ function memRangeLabel(firstRef, lastRef) {
  */
 function memJoinVerses(verses) {
   var vs = verses || [];
+  // Collapses runs of whitespace in verse text to single spaces and trims the ends.
   var clean = function(t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
   if (vs.length === 1) return clean(vs[0].text);
   return vs.map(function(v) { return '[' + v.num + '] ' + clean(v.text); }).join(' ');

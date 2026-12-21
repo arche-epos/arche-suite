@@ -288,6 +288,7 @@ function mdToHtml(md){
   // Emits closing tags; resetOl=true resets the OL sequence counter (on headings/paragraphs only)
   // v4.51.0 (finding Y): renders a parsed markdown pipe table as a real HTML table (scrolls sideways on a phone)
   function tableHtml(t){
+    // Formats one table cell with inline markdown, keeping <br> line breaks.
     function cell(c){return inlineM(String(c).replace(/<br\s*\/?>/gi,'\u0001')).replace(/\u0001/g,'<br>');}
     var th='padding:6px 8px;border:1px solid var(--border);vertical-align:top;';
     var h='<div style="overflow-x:auto;margin:8px 0;"><table style="border-collapse:collapse;width:100%;font-size:13px;color:var(--txt2);line-height:1.5;"><thead><tr>'
@@ -295,6 +296,7 @@ function mdToHtml(md){
     t.rows.forEach(function(r){h+='<tr>'+t.head.map(function(_,i){return '<td style="'+th+'">'+cell(r[i]||'')+'</td>';}).join('')+'</tr>';});
     return h+'</tbody></table></div>';
   }
+  // Closes any open bullet or numbered list; when `resetOl` is true it also restarts the numbering.
   function closeLists(resetOl){if(inUl){html+='</ul>';inUl=false;}if(inOl){html+='</ol>';inOl=false;}if(resetOl)olSeq=0;}
   _mdGroupTables(md).forEach(function(line){
     if(line&&typeof line==='object'){closeLists(true);html+=tableHtml(line);return;} // v4.51.0: markdown pipe table
@@ -588,7 +590,14 @@ function clearErrorLog(){try{localStorage.removeItem(SK_ERROR_LOG);}catch(e){}}
 // ════════════════════════════════════════════════════════
 var CHANGELOG=[
   {
-    version:'4.73.2',date:'Dec 21, 2026',label:'Latest — untested',
+    version:'4.73.3',date:'Dec 21, 2026',label:'Latest — untested',
+    _clSectionOpen:false,_clOpen:false,
+    items:[
+      "note: every function in the app now has a plain explanation of what it does (about 150 added). Comments only, nothing about how the app works changed."
+    ]
+  },
+  {
+    version:'4.73.2',date:'Dec 21, 2026',label:'',
     _clSectionOpen:false,_clOpen:false,
     items:[
       "fix: first-run onboarding no longer throws an error if the page is reloading while it starts (the cause of a rare test failure, found with a stack trace). The Offline badge update got the same safety check.",

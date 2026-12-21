@@ -194,6 +194,7 @@ function rpPassageChapters(str) {
   return out;
 }
 
+/** Turns a name into a lowercase, hyphenated id fragment (apostrophes dropped). */
 function _slug(s) {
   return String(s).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
@@ -352,6 +353,7 @@ function rpChapterLabel(book, chapter, books) {
   return books[book].name + ' ' + chapter;
 }
 
+/** True when the item is from 1 or 2 Chronicles. */
 function _isChron(it) { return it.book === '1Chr' || it.book === '2Chr'; }
 
 /** A Psalm item: same shape as a chapter item plus its author and placement basis. */
@@ -558,6 +560,7 @@ function _buildCanon(id, name, partDefs) {
   partDefs.forEach(function(pd) {
     var part = { id: pd[0], name: pd[1], groups: [] };
     var bundle = [], bundleN = 0;
+    // Adds one group of chapters (built from book/chapter segments) to the current part.
     function addGroup(gid, gname, segs) {
       var group = { id: gid, name: gname, partId: part.id, chron: false, items: [], mixed: segs.length > 1 };
       segs.forEach(function(s) {
@@ -571,6 +574,7 @@ function _buildCanon(id, name, partDefs) {
       plan.groups.push(group);
       group.items.forEach(function(it) { plan.index[it.id] = plan.items.length; plan.items.push(it); });
     }
+    // Closes the current bundle of short consecutive books into one group named after them.
     function flush() {
       if (!bundle.length) return;
       var first = bundle[0][0], last = bundle[bundle.length - 1][0];
@@ -642,6 +646,7 @@ function _eventPlan(id, name, partName, prefix, groups) {
   plan.parts.push(part);
   return plan;
 }
+/** Builds the content-based plan with the given id (for example Psalms and Proverbs) by choosing the matching builder for that id. */
 function _buildContentPlan(id, name) {
   switch (id) {
     case 'psalms-proverbs': return _eventPlan(id, name, 'Thirty days', 'pp', [

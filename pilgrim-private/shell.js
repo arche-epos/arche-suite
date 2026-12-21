@@ -152,9 +152,11 @@ function fetchKillFlag() {
 function askVersion(worker) {
   return new Promise(function (resolve) {
     var timer;
+    // Listens for the service worker's VERSION reply and finishes the wait with that version.
     function onMsg(e) {
       if (e.data && e.data.type === 'VERSION') { done(e.data.version || ''); }
     }
+    // Finishes the wait: stops the timeout and the listener, and resolves with the version (or an empty string).
     function done(v) {
       clearTimeout(timer);
       navigator.serviceWorker.removeEventListener('message', onMsg);
@@ -186,6 +188,7 @@ function goFresh() {
  * @param {function(string):void} [onUpdateReady] called with the waiting worker's version ('' if unknown)
  */
 function watchRegistration(reg, onUpdateReady) {
+  // If an updated worker is waiting, asks it for its version and reports that the update is ready.
   var announce = function () {
     if (reg.waiting && onUpdateReady) { askVersion(reg.waiting).then(onUpdateReady); }
   };
@@ -289,6 +292,7 @@ function checkWorkerUpdate() {
  */
 function applyUpdate() {
   if (!swSupported() || !offlineAppEnabled()) { return Promise.resolve(false); }
+  // Tells a waiting worker to take over now (skip waiting) and marks the page as refreshing.
   var activate = function (w) {
     _refreshing = true;
     w.postMessage({ type: 'SKIP_WAITING' });

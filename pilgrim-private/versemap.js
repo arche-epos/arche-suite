@@ -16,6 +16,7 @@ var VM_ORPHANS = [[4,26,1],[9,20,42],[11,18,33],[11,20,2],[11,22,22],[11,22,43],
 var VM_PARTIAL = [[11,18,34],[11,20,3],[11,22,21],[11,22,44],[19,13,6],[23,63,19]];
 
 var _vmIdx = null, _vmOrph = null, _vmPart = null;
+/** Builds the verse-mapping lookup from the run tables the first time it is needed. */
 function _vmBuild(){
   if(_vmIdx)return;
   _vmIdx = {};
@@ -42,6 +43,7 @@ function _vmBuild(){
 function hebrewVerses(book, c, v){
   _vmBuild();
   var seen = {}, list = [];
+  // Adds a Hebrew chapter:verse pair to the result list, skipping duplicates.
   function add(hc, hv){var k = hc + ':' + hv; if(!seen[k]){seen[k] = 1; list.push([hc, hv]);}}
   var mapped = _vmIdx[book + ':' + c + ':' + v];
   if(mapped)mapped.forEach(function(m){add(m[0], m[1]);});

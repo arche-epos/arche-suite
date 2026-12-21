@@ -14,8 +14,8 @@ import {
   toast, toastSuccess, closeOverlay,
   migrateStudy, activeRef,
   logError, trackEvent
-} from './utils.js?v=4.73.2';
-import { mediaDeleteStudy, trRefresh } from './media.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
+import { mediaDeleteStudy, trRefresh } from './media.js?v=4.73.3';
 
 // ── Callbacks wired by app.js ──────────────────────────────────────────────
 // S08 calls into ui.js and sync.js. To avoid circular imports,
@@ -33,6 +33,7 @@ var _cbs = {
 // Shared timer across saveStudy/deleteStudy/duplicateStudy — rapid-fire calls
 // (e.g. quick screen navigation) coalesce into a single push 3s after the last one.
 var _gistSyncTimer = null;
+/** Schedules a backup sync about 3 seconds from now, restarting the wait on each call. Does nothing when offline or when no sync callback is set. */
 function _queueGistSync() {
   if (!online || !_cbs.syncToGist) return;
   if (_gistSyncTimer) clearTimeout(_gistSyncTimer);
@@ -123,6 +124,7 @@ function _showStorageFullBanner() {
 }
 /** Shows the red "Not saved" banner for a failed non-study save (tags, etc.). Safe to call repeatedly. */
 export function notifyStorageFull() { window._persistFailed = true; _showStorageFullBanner(); }
+/** Removes the red "storage full" banner if it is showing. */
 function _hideStorageFullBanner() {
   var b = document.getElementById('storage-full-banner'); if (b) b.remove();
 }

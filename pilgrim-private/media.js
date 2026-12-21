@@ -13,7 +13,7 @@
 
 import {
   ACTIVE_USER, cur, toast, toastSuccess, escHtml, logError, closeOverlay
-} from './utils.js?v=4.73.2';
+} from './utils.js?v=4.73.3';
 
 var DB_VERSION = 1;
 var STORES = ['transcripts', 'recordings', 'meta'];
@@ -108,10 +108,12 @@ function hasRoom(bytes) {
   return Promise.resolve(true);
 }
 
+/** True when the study has a saved audio recording. */
 export function mediaHasRecording(studyId) {
   return !!(_meta[studyId] && _meta[studyId].hasRecording);
 }
 
+/** True when the study has a saved transcript. */
 export function mediaHasTranscript(studyId) {
   return !!(_meta[studyId] && _meta[studyId].hasTranscript);
 }
@@ -227,6 +229,7 @@ function tsToSec(s) {
   return (+m[1] || 0) * 3600 + (+m[2]) * 60 + (+m[3]) + (m[4] ? parseFloat('0.' + m[4]) : 0);
 }
 
+/** Cleans one caption cue's text: turns a WebVTT voice tag into "Speaker: ", removes other tags and decodes common HTML entities. */
 function cleanCueText(t) {
   return t
     .replace(/<v\s+([^>]+)>/gi, '$1: ')     // WebVTT voice tag -> "Speaker: "
@@ -272,10 +275,12 @@ export function trCuesToText(cues) {
   return paras.join('\n\n');
 }
 
+/** Normalizes pasted or loaded text: drops a byte-order mark, unifies line breaks, trims trailing spaces and collapses runs of blank lines. */
 function normText(t) {
   return t.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** Reads a file with FileReader, as an ArrayBuffer when `kind` is 'buffer', otherwise as text. Rejects with a plain message if it can't be read. */
 function readAs(file, kind) {
   return new Promise(function (resolve, reject) {
     var r = new FileReader();
@@ -285,6 +290,7 @@ function readAs(file, kind) {
   });
 }
 
+/** Loads the pdf.js library from the CDN the first time it is needed and reuses it afterward. */
 function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (_pdfP) return _pdfP;
@@ -401,6 +407,7 @@ export function trHandleFile(input) {
     if (!r.text || !r.text.trim()) throw new Error('No text could be found in that file');
     if (!cur || cur.id !== sid) { toast('Study changed \u2014 transcript not added'); return; }
     var rec = { text: r.text, cues: r.cues || [], sourceName: file.name, addedAt: new Date().toISOString() };
+    // Adds the transcript once any replace-confirmation is settled, unless the user has moved to a different study meanwhile.
     var proceed = function () {
       if (!cur || cur.id !== sid) { toast('Study changed \u2014 transcript not added'); return; }
       if (mediaHasTranscript(sid)) {
@@ -472,6 +479,7 @@ export function trToggle() {
   });
 }
 
+/** Returns `text` HTML-escaped, with each match of the lower-cased query `q` wrapped in a highlight mark. */
 function highlight(text, q) {
   if (!q) return escHtml(text);
   var lower = text.toLowerCase(), out = '', pos = 0, i;
@@ -482,6 +490,7 @@ function highlight(text, q) {
   return out + escHtml(text.slice(pos));
 }
 
+/** Redraws the transcript viewer, showing only the paragraphs that match the search `q` (all of them when empty) with matches highlighted and a hit count. */
 function trRender(q) {
   if (!_trRec) return;
   q = (q || '').trim().toLowerCase();
@@ -516,6 +525,7 @@ export function trSearch() {
 export function trCopy() {
   if (!_trRec) return;
   var text = _trRec.text;
+  // Copy fallback for browsers without the clipboard API: puts the text in a hidden textarea and uses the old copy command.
   function fallback() {
     var ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -563,12 +573,14 @@ export function openConfirm(title, msg, okLabel, okClass, fn) {
   _confirmFn = fn; ov.classList.add('on');
 }
 
+/** Confirm button of the transcript dialog: runs the pending action and closes the dialog. */
 export function trConfirmOk() {
   var fn = _confirmFn; _confirmFn = null;
   closeOverlay('tr-confirm-overlay');
   if (fn) fn();
 }
 
+/** Cancel button of the transcript dialog: drops the pending action and closes the dialog. */
 export function trConfirmCancel() {
   _confirmFn = null; _pending = null;
   closeOverlay('tr-confirm-overlay');

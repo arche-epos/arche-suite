@@ -13,7 +13,7 @@
 //
 // `format` is 'json' today. It exists so compressed storage can be added later without a rewrite.
 
-import { parseRef, escHtml, toast, logError } from './utils.js?v=4.73.2';
+import { parseRef, escHtml, toast, logError } from './utils.js?v=4.73.3';
 
 /** Where the static study data lives: the same site Pilgrim is served from (archestudytools.com/data/), reached by a relative
  *  path so it is same-origin. v4.68.1: was a jsDelivr mirror, which answered 403 to some phones. studyTools.js reuses this as GROUND_CDN. */
@@ -110,7 +110,9 @@ function run(stores, mode, fn) {
   });
 }
 
+/** Builds the storage key for one data file in a pack (pack id, a bar, then the file key). */
 function dataKey(packId, key) { return packId + '|' + key; }
+/** Builds the key range that covers every stored file of one pack, for reading or deleting a whole pack. */
 function packRange(packId) { return IDBKeyRange.bound(packId + '|', packId + '|￿'); }
 
 // ════════════════════════════════════════════════════════
@@ -143,6 +145,7 @@ export function offlineInstallPack(meta, entries, onProgress) {
   // Replace semantics: clear any older copy first, then write fresh.
   return offlineRemovePack(id).then(function () {
     var i = 0;
+    // Writes the next batch of entries in its own transaction, then moves on, until all are stored.
     function next() {
       if (i >= total) return Promise.resolve();
       var slice = entries.slice(i, i + BATCH);
@@ -175,6 +178,7 @@ export function offlineInstallStreamed(meta, keys, load) {
   var id = meta.id, size = 0, i = 0;
   offlineRequestPersist();
   return offlineRemovePack(id).then(function () {
+    // Loads the next file's payload, adds its size to the running total and moves on, until all keys are done.
     function next() {
       if (i >= keys.length) return Promise.resolve();
       var key = keys[i];
@@ -297,6 +301,7 @@ export function offlineBibleText(ref, trans) {
  */
 export function offlineGroundData(path) {
   var i = 0;
+  // Tries each ground-data pack in turn and resolves with the first one that has the file, or null.
   function next() {
     if (i >= GROUND_PACKS.length) return Promise.resolve(null);
     return offlineGet(GROUND_PACKS[i++], path).then(function (v) { return v === null ? next() : v; });
@@ -344,6 +349,7 @@ function pumpQueue() {
  */
 function fetchWithRetry(path, v) {
   var attempt = 0;
+  // Downloads the file from the data CDN, counting attempts so a failure can be retried.
   function go() {
     attempt++;
     return fetch(OFFLINE_DATA_CDN + path + v).then(function (r) {
